@@ -4,6 +4,8 @@ An experimental two-player netplay launcher for the Windows Steam version of **T
 
 This is an unofficial project. You need your own licensed Steam installation. No game executable, art, music, Steam binaries or decompiled game files are included.
 
+[Download the Windows preview](https://github.com/KaustubhLall/Quiver/releases/tag/v0.1.0) · [Verify signatures and scan results](VERIFY.md) · [Interactive timing model](https://kaustubh-lall.dev/projects/quiver/)
+
 ## Play with a friend
 
 1. On **both PCs**, launch TowerFall normally once through Steam, then exit the game. Stay signed in to Steam online. Both players must be Steam friends.
