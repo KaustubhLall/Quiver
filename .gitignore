@@ -1,0 +1,20 @@
+# Only original source, reproducible tests and documentation belong in git.
+/.ecc/
+/Quiver/
+/Versus/
+/tools/
+/staging/
+/evidence/
+/test-bin/
+/release/
+/local/
+*.log
+*.dll
+*.exe
+*.zip
+*.pdb
+tf_saveData
+steam_appid.txt
+steam_autocloud.vdf
+Content/
+DarkWorldContent/
