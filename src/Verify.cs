@@ -18,6 +18,19 @@ namespace Quiver
         internal static void Run(Assembly asm)
         {
             Hooks.Init(asm,1234);
+            byte[] hello = null;
+            int hostSeed = Program.Handshake(true,true, b1 => hello = b1, () => new byte[] {81,86,1,1,0,0,0,0});
+            byte[] reply = null;
+            int guestSeed = Program.Handshake(false,true, b1 => reply = b1, () => hello);
+            Check(hostSeed > 0 && hostSeed == guestSeed && BitConverter.ToInt32(reply,4)==0);
+            Reject(delegate { Program.Handshake(true,true, b1 => {}, () => hello); });
+            Reject(delegate { Program.Handshake(false,true, b1 => {}, () => reply); });
+            Reject(delegate { Program.Handshake(false,false, b1 => {}, () => hello); });
+            Reject(delegate { Program.Handshake(false,true, b1 => {}, () => new byte[7]); });
+            var tagged = Lobby.EncodePacket(234,hello);
+            Check(Lobby.DecodePacket(235,tagged)==null && Lobby.DecodePacket(234,new byte[8])==null);
+            Check(BitConverter.ToInt32(Lobby.DecodePacket(234,tagged),4)==hostSeed);
+            Program.Log("PASS: host and guest seed agreement, role/content mismatch, truncated hello, wrong lobby rejection.");
             var a = new Queue<byte[]>();
             var b = new Queue<byte[]>();
             var host = new Frames(true,a.Enqueue,b.Dequeue);

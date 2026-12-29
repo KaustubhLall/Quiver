@@ -109,37 +109,39 @@ namespace Quiver
                 Log("Steam online. TowerFall license confirmed. Dark World installed: " + dlc);
                 if (args.Length == 1 && args[0]=="--steam-check") return;
                 if (args.Length == 1 && args[0]=="--lobby-check") { Lobby.CheckPrivateLobby(); return; }
+                if (args.Length == 1 && args[0]=="--loopback-check") { Lobby.CheckLoopback(); return; }
 #if PROBE
                 Probe.Run(args,dlc);
 #else
-                if (args.Length!=0) throw new ArgumentException("Use Quiver.exe, --check or --steam-check.");
+                if (args.Length!=0) throw new ArgumentException("Use Quiver.exe, --check, --steam-check, --lobby-check or --loopback-check.");
                 using (var lobby = Lobby.Connect())
                 {
-                    int seed = Handshake(lobby);
+                    int seed = Handshake(lobby.IsHost,lobby.BothDlc,lobby.Send,lobby.Poll);
                     Play(new Frames(lobby.IsHost,lobby.Send,lobby.Poll),lobby.BothDlc,seed);
                 }
 #endif
             }
             finally { SteamAPI.Shutdown(); }
         }
-        static int Handshake(Lobby lobby)
+        internal static int Handshake(bool host, bool bothDlc, Action<byte[]> send, Func<byte[]> poll)
         {
-            int seed = lobby.IsHost ? new Random().Next(1,int.MaxValue) : 0;
-            var hello = new byte[] { 81,86,1, (byte)(lobby.BothDlc ? 1 : 0),0,0,0,0 };
+            int seed = host ? new Random().Next(1,int.MaxValue) : 0;
+            var hello = new byte[] { 81,86,1, (byte)(bothDlc ? 1 : 0),0,0,0,0 };
             Buffer.BlockCopy(BitConverter.GetBytes(seed),0,hello,4,4);
-            lobby.Send(hello);
+            send(hello);
             Stopwatch timer = Stopwatch.StartNew();
             byte[] remote;
-            while ((remote = lobby.Poll()) == null)
+            while ((remote = poll()) == null)
             {
                 if (timer.ElapsedMilliseconds > 30000) throw new TimeoutException("No Steam P2P handshake. Check both connections and retry.");
+                Lobby.CheckCancel();
                 Thread.Sleep(5);
             }
             if (remote.Length!=8 || remote[0]!=81 || remote[1]!=86 || remote[2]!=1 || remote[3]!=hello[3])
                 throw new InvalidDataException("Incompatible session handshake.");
             int other = BitConverter.ToInt32(remote,4);
-            if (lobby.IsHost ? other!=0 : other<=0) throw new InvalidDataException("Invalid peer role.");
-            return lobby.IsHost ? seed : other;
+            if (host ? other!=0 : other<=0) throw new InvalidDataException("Invalid peer role.");
+            return host ? seed : other;
         }
         internal static void Play(Frames sync, bool dlc, int seed)
         {

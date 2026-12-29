@@ -35,7 +35,7 @@ namespace Quiver
         private Lobby()
         {
             self = SteamUser.GetSteamID();
-            localDlc = SteamApps.BIsSubscribedApp(new AppId_t(337840)) &&
+            localDlc = Directory.Exists(Path.Combine(Program.Root,"DarkWorldContent")) && SteamApps.BIsSubscribedApp(new AppId_t(337840)) &&
                        SteamApps.BIsDlcInstalled(new AppId_t(337840));
         }
 
@@ -55,6 +55,8 @@ namespace Quiver
                 while (mode != "H" && mode != "J");
                 result.IsHost = mode == "H";
                 result.peer = result.SelectFriend();
+                Console.WriteLine("Selected " + SafeName(SteamFriends.GetFriendPersonaName(result.peer)) +
+                    " [" + result.peer + "]. Escape cancels.");
                 result.RegisterCallbacks();
                 if (result.IsHost)
                     result.Host();
@@ -82,9 +84,15 @@ namespace Quiver
             while (true)
             {
                 int index;
-                string text = ReadLine(IsHost ? "Friend to invite (number): " : "Expected host (number): ", 120000);
+                string text = ReadLine(IsHost ? "Friend to invite (number or search): " : "Expected host (number or search): ", 120000).Trim();
                 if (int.TryParse(text, out index) && index > 0 && index <= friends.Count) return friends[index - 1];
-                Console.WriteLine("Enter a number from the displayed friend list.");
+                Console.WriteLine("Choose a number from these matches. Enter a blank line for all friends.");
+                for (int i=0; i<friends.Count; i++)
+                {
+                    var name = SafeName(SteamFriends.GetFriendPersonaName(friends[i]));
+                    if (name.IndexOf(text,StringComparison.OrdinalIgnoreCase)>=0)
+                        Console.WriteLine((i+1) + ": " + name + " [" + friends[i] + "]");
+                }
             }
         }
 
@@ -170,6 +178,53 @@ namespace Quiver
                     throw new IOException("Steam private lobby metadata check failed.");
             }
             Program.Log("PASS: created private two-seat Steam lobby, checked sole member, owner and protocol, locked and left. No invitations sent.");
+        }
+
+        // Exercise the shipped Steam networking ABI against this account only.
+        public static void CheckLoopback()
+        {
+            var id = SteamUser.GetSteamID();
+            const int count = 120;
+            int received = 0;
+            var clock = Stopwatch.StartNew();
+            var accept = Callback<P2PSessionRequest_t>.Create(delegate(P2PSessionRequest_t request)
+            {
+                if (request.m_steamIDRemote == id) SteamNetworking.AcceptP2PSessionWithUser(id);
+            });
+            try
+            {
+                for (int sent = 0; sent < count + Frames.Delay; sent++)
+                {
+                    if (sent < count)
+                    {
+                        var payload = new Pad { X = (short)sent }.Pack(sent,1234);
+                        byte[] packet = EncodePacket(7, payload);
+                        if (!SteamNetworking.SendP2PPacket(id,packet,(uint)packet.Length,EP2PSend.k_EP2PSendReliable,Channel))
+                            throw new IOException("Steam declined the self-addressed packet.");
+                    }
+                    if (sent < Frames.Delay) continue;
+                    uint size;
+                    while (!SteamNetworking.IsP2PPacketAvailable(out size,Channel))
+                    {
+                        SteamAPI.RunCallbacks();
+                        if (clock.ElapsedMilliseconds > 8000) throw new TimeoutException("No Steam loopback response.");
+                        Thread.Sleep(1);
+                    }
+                    var b = new byte[30];
+                    CSteamID sender;
+                    uint actual;
+                    if (size!=30 || !SteamNetworking.ReadP2PPacket(b,size,out actual,out sender,Channel) || actual!=30 ||
+                        sender!=id || Pad.Unpack(DecodePacket(7,b),received,1234).X!=received)
+                        throw new IOException("Invalid loopback result.");
+                    received++;
+                }
+                Program.Log("PASS: 120 ordered controller samples via Steam P2P loopback to this account.");
+            }
+            finally
+            {
+                accept.Unregister();
+                SteamNetworking.CloseP2PChannelWithUser(id,Channel);
+            }
         }
 
         private void CreatePrivateLobby()
@@ -313,7 +368,7 @@ namespace Quiver
             }
         }
 
-        private static void CheckCancel()
+        internal static void CheckCancel()
         {
             if (Console.IsInputRedirected) return;
             while (Console.KeyAvailable)
@@ -377,7 +432,7 @@ namespace Quiver
         }
 
         // Pure framing functions also permit offline boundary checks without starting Steam.
-        private static byte[] EncodePacket(ulong lobbyId, byte[] data)
+        internal static byte[] EncodePacket(ulong lobbyId, byte[] data)
         {
             if (data == null || data.Length == 0 || data.Length > MaxPayload)
                 throw new ArgumentException("Payload must contain 1 to 65536 bytes.", "data");
@@ -387,7 +442,7 @@ namespace Quiver
             return packet;
         }
 
-        private static byte[] DecodePacket(ulong lobbyId, byte[] packet)
+        internal static byte[] DecodePacket(ulong lobbyId, byte[] packet)
         {
             if (packet == null || packet.Length < 9 || packet.Length > MaxPayload + 8 ||
                 BitConverter.ToUInt64(packet, 0) != lobbyId) return null;

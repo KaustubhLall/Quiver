@@ -46,8 +46,11 @@ On Windows with PowerShell and the Steam game installed, run `./build.ps1` from 
 | `Quiver.exe --check` | Verify the supported game, in-memory hooks, paired input queues and malformed packet handling offline |
 | `Quiver.exe --steam-check` | Verify the signed-in Steam session and license without inviting anyone |
 | `Quiver.exe --lobby-check` | Create a private two-seat Steam lobby, verify metadata, then lock and leave without sending an invite |
+| `Quiver.exe --loopback-check` | Send 120 synthetic controller samples to the same Steam account and check their order and contents |
 
 For an integration test, close the game, run `./build.ps1 -Probe`, then `./tests/run-pair.ps1 -Mode quest -Frames 1950` from the source folder. Modes are `quest`, `dark` and `versus`. This starts two muted, licensed game processes on one Windows computer. A named pipe carries each frame in place of Steam P2P. The probe supplies test inputs, checks round type and simultaneous player presence, and saves logs locally. The test executable is separate from the release.
+
+See [the test report](TESTING.md) for observed results and the two-account test plan.
 
 ## How it works
 

@@ -25,6 +25,7 @@ namespace Quiver
         static readonly Queue<byte[]> messages = new Queue<byte[]>();
         static volatile bool ended;
         static Exception failure;
+        static int received;
         public static void Run(string[] args, bool dlc)
         {
             if (args.Length!=4) throw new ArgumentException("host|guest, unique pipe, mode, frame count");
@@ -53,6 +54,14 @@ namespace Quiver
                 t.IsBackground = true;
                 t.Start();
                 Program.Play(new Frames(host, Send, Poll), dlc, 170371);
+                // The leading process can exit up to five frames before its peer.
+                // Keep the pipe open until the trailing process has sent its last input.
+                var deadline = Stopwatch.StartNew();
+                while (Volatile.Read(ref received) < limit + 1)
+                {
+                    if (ended || deadline.ElapsedMilliseconds > 5000) throw new IOException("Missing final peer samples.");
+                    Thread.Sleep(1);
+                }
                 if (twoPlayers < 15) throw new Exception("Fewer than 15 updates with two live player entities.");
                 Program.Log("PROBE " + mode + " completed. Level frames=" + levelFrames + ", simultaneous players=" + twoPlayers + ", logic=" + logic);
             }
@@ -65,7 +74,9 @@ namespace Quiver
                 {
                     var p = reader.ReadBytes(22);
                     if (p.Length!=22) throw new EndOfStreamException();
+                    if (!host && received > 0 && received % 240 == 0) Thread.Sleep(130);
                     lock(messages) messages.Enqueue(p);
+                    Interlocked.Increment(ref received);
                 }
             }
             catch (Exception ex) {failure = ex; ended = true;}
