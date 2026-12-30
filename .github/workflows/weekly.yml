@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+cache-mode: none
 
 jobs:
   refresh:
@@ -17,10 +18,16 @@ jobs:
       matrix:
         branch: [main, quest-beta]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: matrix.branch == 'main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ matrix.branch }}
+          ref: refs/heads/main
+      - if: matrix.branch == 'quest-beta'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/heads/quest-beta
       - name: Check the installed dependency versions
         shell: pwsh
         env:
