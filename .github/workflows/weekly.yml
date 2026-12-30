@@ -4,23 +4,28 @@ on:
     - cron: '23 10 * * 2'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   refresh:
-    if: github.repository == 'KaustubhLall/Quiver' && github.ref == 'refs/heads/main'
+    name: Refresh ${{ matrix.branch }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [main, quest-beta]
     steps:
-      - name: Refresh both branches using their own pinned inputs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.branch }}
+      - name: Check the installed dependency versions
+        shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          QUIVER_ADVISORY_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          for branch in main quest-beta; do
-            for workflow in codeql.yml quality.yml dependencies.yml release-audit.yml; do
-              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$branch"
-            done
-          done
+          if (Test-Path 'coop/check-advisories.ps1') { ./coop/check-advisories.ps1 } else { ./tests/check-advisories.ps1 }
+      - name: Verify both signatures, inventory dependencies and scan downloads
+        run: bash security/audit.sh

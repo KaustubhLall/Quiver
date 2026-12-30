@@ -2,15 +2,16 @@ name: Sign Quiver Quest beta for TF.EX
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-  id-token: write
+permissions: {}
 
 jobs:
   sign:
+    permissions:
+      contents: write
+      id-token: write
     if: github.repository == 'KaustubhLall/Quiver' && github.ref == 'refs/heads/quest-beta'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
