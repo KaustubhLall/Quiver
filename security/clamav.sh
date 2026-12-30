@@ -19,5 +19,5 @@ docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
   --read-only --tmpfs /tmp:rw,noexec,nosuid,size=1g --mount "type=bind,src=$dir,dst=/scan,readonly" \
   --entrypoint clamscan "$digest" --recursive --infected --fail-if-cvd-older-than=7 \
   --max-filesize=128M --max-scansize=512M --alert-exceeds-max=yes /scan | tee "$report"
-grep -Eq '^Scanned files: [1-9][0-9]* "$report"
-grep -Eq '^Infected files: 0 "$report"
+grep -Eq '^Scanned files: [1-9][0-9]*$' "$report"
+grep -Fxq 'Infected files: 0' "$report"
