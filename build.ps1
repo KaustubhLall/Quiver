@@ -1,8 +1,10 @@
-param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\TowerFall', [switch]$Probe)
+param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\TowerFall', [switch]$Probe,
+      [switch]$Simulation)
+if ($Probe -and $Simulation) { throw 'Choose either the game probe or the offline network simulation.' }
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
-$out = if ($Probe) { 'test-bin' } else { 'Quiver' }
+$out = if ($Simulation) { 'test-sim' } elseif ($Probe) { 'test-bin' } else { 'Quiver-v0.1.1' }
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 $package = 'tools\cecil.zip'
 if (!(Test-Path -LiteralPath $package)) {
@@ -24,6 +26,7 @@ foreach ($name in 'Microsoft.Xna.Framework','Microsoft.Xna.Framework.Game','Micr
 }
 $files = @(Get-ChildItem -Path 'src\*.cs' | ForEach-Object FullName)
 if ($Probe) { $files += 'tests\Probe.cs'; $refs += @('/define:PROBE','/r:System.Windows.Forms.dll','/r:System.Drawing.dll') }
+if ($Simulation) { $files += @('tests\NetworkTest.cs','tests\LocalDataTest.cs'); $refs += '/define:SIMULATION' }
 & $csc /nologo /target:exe /platform:x86 /optimize+ /warn:4 "/out:$out\Quiver.exe" @refs @files
 if ($LASTEXITCODE) { throw 'Compile failed' }
 & ".\$out\Quiver.exe" --check

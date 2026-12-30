@@ -4,7 +4,9 @@ An experimental two-player netplay launcher for the Windows Steam version of **T
 
 This is an unofficial project. You need your own licensed Steam installation. No game executable, art, music, Steam binaries or decompiled game files are included.
 
-[Download the Windows preview](https://github.com/KaustubhLall/Quiver/releases/tag/v0.1.0) · [Verify signatures and scan results](VERIFY.md) · [Interactive timing model](https://kaustubh-lall.dev/projects/quiver/)
+[Download 0.1.1 for Windows](https://github.com/KaustubhLall/Quiver/releases/tag/v0.1.1) · [Verify signatures and scan results](https://github.com/KaustubhLall/Quiver/blob/main/VERIFY.md) · [Original timing model](https://kaustubh-lall.dev/projects/quiver/)
+
+**Upgrade both PCs together.** Version 0.1.1 uses a new protocol. Extract it into a new folder after closing the old launcher. Sessions played on 0.1.0 did not write a save, so their progress cannot be imported.
 
 ## Play with a friend
 
@@ -31,11 +33,24 @@ Use the first XInput controller on each PC or use the keyboard. Both PCs can use
 | Show arrows | S | Y |
 | Start or pause | Enter | Start |
 
+### Change the keyboard layout
+
+Open **Options → Controls → Configure Keyboard**. Each player edits the keyboard on their own PC. Use the arrow keys to select a row and Enter to listen for a new key. Press the desired key once. If another action uses it, the two bindings swap. Escape cancels a pending change. Press Escape again to leave the shared menu for both players. The D-pad, A and B also navigate, select and cancel. Backspace resets the defaults when no change is pending. F12 remains reserved for exit. XInput buttons stay fixed.
+
+Bindings persist in `%LOCALAPPDATA%\Quiver\Quiver.keys`. Quiver sends no key names or raw keyboard events to the other computer.
+
+## Progress and host swaps
+
+Quiver writes a separate paired profile to **both PCs** under `%LOCALAPPDATA%\Quiver`. Each pair of Steam accounts has one profile. You can switch hosts. When you reconnect, Quiver combines earned Quest and Dark World clears, tower reveals and completed unlock flags. It keeps the faster positive times and the larger attempt and death counts. The more recently revised settings win, with the host breaking ties. These include volume, fullscreen, effects, replay options and hold to pause. Keep the .qvp file and its .bak backup together.
+
+Finish the stage and let the results appear before quitting. An unfinished round cannot resume mid-level. This preview excludes Trials, partial yellow-gem collections, Steam achievements, Versus unlock counters and the original game's save. An in-game reset on one PC cannot erase a clear that still exists on the other. Check Quiver.log for write errors.
+
 ## Scope of this preview
 
 - Supports Steam Windows build **27632138** (game version 1.3.3.3) with XNA 4 and .NET Framework 4.5 or newer. It checks the game and Steam library hashes and requires a logged-in account with the game license. Dark World is available only when both players have it installed and licensed.
-- **Progress is session-only.** Both games start with fresh matching settings. The mod leaves the installed game files alone, disables the normal save coroutine and isolates gameplay stats and achievements. Do not put it in the game folder.
-- Five frames of input delay at 60 Hz add about 83 ms. Late input stalls the simulation. A disagreement in sampled game state ends the session. There is no rollback, mid-game joining or automatic resync.
+- The mod leaves the installed game files alone and disables the normal save coroutine. Keep it in a separate directory.
+- After loading, both games agree on 2–6 frames of delay using the measured connection. A stable 60–80 ms round trip typically selects three frames, about 50 ms at 60 Hz. Rendering and hardware add more latency. Late inputs can still pause play. A disagreement in sampled state ends the session. There is no rollback, mid-game joining or automatic resync.
+- Look in each PC's local Quiver.log for the agreed delay and timing entries every 300 updates. Sample-to-apply measures controller sampling through input delivery to the game. Receive time includes polling and waiting. Draw gaps measure time between calls to draw the game. Recovered counts samples supplied by a later packet, including out-of-order arrival. Route and queued packets describe Steam at the time of logging.
 - Use the stock levels. Workshop, editor, simultaneous mods and more than two players are outside this preview. Local testing cannot establish cross-PC determinism, invite delivery or network quality.
 - Use this with a trusted Steam friend. The game ships the legacy [Steam P2P API](https://partner.steamgames.com/doc/api/isteamnetworking), which can establish a direct connection or use a relay. Never post private lobby IDs. Quiver has no telemetry service. Review the local Quiver.log for troubleshooting and remove personal paths before sharing it.
 
@@ -50,12 +65,18 @@ On Windows with PowerShell and the Steam game installed, run `./build.ps1` from 
 | `Quiver.exe --lobby-check` | Create a private two-seat Steam lobby, verify metadata, then lock and leave without sending an invite |
 | `Quiver.exe --loopback-check` | Send 120 synthetic controller samples to the same Steam account and check their order and contents |
 
-For an integration test, close the game, run `./build.ps1 -Probe`, then `./tests/run-pair.ps1 -Mode quest -Frames 1950` from the source folder. Modes are `quest`, `dark` and `versus`. This starts two muted, licensed game processes on one Windows computer. A named pipe carries each frame in place of Steam P2P. The probe supplies test inputs, checks round type and simultaneous player presence, and saves logs locally. The test executable is separate from the release.
+Run `./build.ps1 -Simulation` for offline checks of host swaps, keyboard changes and packet timing. The build folders are `Quiver-v0.1.1` for release, `test-sim` for simulations and `test-bin` for game probes.
+
+For an integration test, close the game, run `./build.ps1 -Probe`, then `./tests/run-pair.ps1 -Mode quest -Frames 1450` from the source folder. Modes are `quest`, `dark`, `versus` and `controls`. This starts two muted, licensed game processes on one Windows computer. A named pipe carries each frame in place of Steam P2P. The probe supplies test inputs, checks the requested mode or keyboard editor, and saves logs locally. The test executable is separate from the release.
 
 See [the test report](TESTING.md) for observed results and the two-account test plan.
 
 ## How it works
 
-The launcher loads a verified copy of the installed assembly into memory through Mono.Cecil. Hooks provide two virtual XNA controllers, a shared random seed, consistent simulation timing, a separate random stream for rendering, and deterministic batches during level loading. Each peer sends one 22-byte input sample plus an 8-byte lobby identifier per tick, before Steam overhead. The sample includes a sequence number and a partial fingerprint of the scene, players and random generator creation count. Both sides wait for the same pair of inputs before advancing. This catches some divergences and cannot prove every entity agrees.
+The launcher loads a verified copy of the installed assembly into memory through Mono.Cecil. Hooks provide two virtual XNA controllers, a shared random seed, consistent simulation timing, a separate random stream for rendering, and deterministic batches during level loading.
+
+Steam channel 23 carries reliable setup messages. After both games load, the host discards the warmup and measures 11 round trips. It estimates one-way travel from half the 90th percentile plus 6 ms, rounded up to whole 60 Hz frames. Both players acknowledge the same delay before play.
+
+Channel 24 carries recent numbered controller samples. Each packet includes an 8-byte lobby identifier and up to twice the agreed delay plus two 22-byte samples. A three-frame delay uses up to 184 bytes per tick before Steam overhead. Later packets can fill gaps. A blocked player resends the recent samples approximately every 17 ms. Both sides require the same input pair before advancing and check a partial fingerprint of the scene, players and random generator creation count. This catches some divergences and cannot prove every entity agrees.
 
 For a separate rollback-based project focused on competitive play, see [TF.EX](https://github.com/Fcornaire/TF.EX). Quiver does not depend on or bundle TF.EX or FortRise.

@@ -17,6 +17,8 @@ namespace Quiver
     internal static class Program
     {
         internal static string Root;
+        internal static string KeysPath;
+        internal static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Quiver");
         static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
         static string LogPath = Path.Combine(Home,"Quiver.log");
         static Assembly live;
@@ -68,7 +70,7 @@ namespace Quiver
                 LogPath = Path.Combine(Home, "probe-" + (args.Length > 0 && args[0]=="host" ? "host" : "guest") + ".log");
 #endif
                 File.WriteAllText(LogPath,"");
-                Log("QUIVER 0.1  |  two-player TowerFall  |  experimental");
+                Log("QUIVER 0.1.1  |  two-player TowerFall  |  experimental");
                 Root = FindGame();
                 Match("TowerFall.exe","C1CEC3B29B815E1CFC2755E1B471C6BBE37C915E466779E4B5D756C9B873A55D");
                 Match("Steamworks.NET.dll","A472B4020C768E7C0D1F650FCF1B0BBCD6A45050B9229C36CD15761DD1C28797");
@@ -114,10 +116,18 @@ namespace Quiver
                 Probe.Run(args,dlc);
 #else
                 if (args.Length!=0) throw new ArgumentException("Use Quiver.exe, --check, --steam-check, --lobby-check or --loopback-check.");
+                Directory.CreateDirectory(DataDir);
+                KeysPath = Path.Combine(DataDir,"Quiver.keys");
                 using (var lobby = Lobby.Connect())
                 {
                     int seed = Handshake(lobby.IsHost,lobby.BothDlc,lobby.Send,lobby.Poll);
-                    Play(new Frames(lobby.IsHost,lobby.Send,lobby.Poll),lobby.BothDlc,seed);
+                    Hooks.RouteStats = lobby.RouteStats;
+                    Hooks.Profile = Progress.Connect(Path.Combine(DataDir,lobby.PairId+".qvp"),lobby.IsHost,lobby.Send,lobby.Poll);
+                    Log("Keyboard settings are local. In Configure Keyboard, press Enter to rebind or Esc to cancel and leave.");
+                    Play(delegate {
+                        int delay = Timing.Calibrate(lobby.IsHost,lobby.Send,lobby.Poll);
+                        return new Frames(lobby.IsHost,lobby.SendFrame,lobby.PollFrame,delay);
+                    },lobby.BothDlc,seed);
                 }
 #endif
             }
@@ -126,7 +136,7 @@ namespace Quiver
         internal static int Handshake(bool host, bool bothDlc, Action<byte[]> send, Func<byte[]> poll)
         {
             int seed = host ? new Random().Next(1,int.MaxValue) : 0;
-            var hello = new byte[] { 81,86,1, (byte)(bothDlc ? 1 : 0),0,0,0,0 };
+            var hello = new byte[] { 81,86,2, (byte)(bothDlc ? 1 : 0),0,0,0,0 };
             Buffer.BlockCopy(BitConverter.GetBytes(seed),0,hello,4,4);
             send(hello);
             Stopwatch timer = Stopwatch.StartNew();
@@ -137,24 +147,25 @@ namespace Quiver
                 Lobby.CheckCancel();
                 Thread.Sleep(5);
             }
-            if (remote.Length!=8 || remote[0]!=81 || remote[1]!=86 || remote[2]!=1 || remote[3]!=hello[3])
+            if (remote.Length!=8 || remote[0]!=81 || remote[1]!=86 || remote[2]!=hello[2] || remote[3]!=hello[3])
                 throw new InvalidDataException("Incompatible session handshake.");
             int other = BitConverter.ToInt32(remote,4);
             if (host ? other!=0 : other<=0) throw new InvalidDataException("Invalid peer role.");
             return host ? seed : other;
         }
-        internal static void Play(Frames sync, bool dlc, int seed)
+        internal static void Play(Func<Frames> prepare, bool dlc, int seed)
         {
-            Hooks.Sync = sync;
+            Hooks.Prepare = prepare;
             Hooks.Dlc = dlc;
             Hooks.Init(live,seed);
-            Log("Starting with two virtual controllers. F12 exits. Progress is session-only.");
+            Log("Two virtual controllers. F12 exits. Shared progress is stored separately from TowerFall.");
             using (Game game = (Game)Activator.CreateInstance(live.GetType("TowerFall.TFGame"),new object[]{true}))
             {
                 game.InactiveSleepTime = TimeSpan.Zero;
-                game.Run();
+                try { game.Run(); }
+                finally { Hooks.SaveProgress(); }
             }
-            Log("Session ended after " + sync.Number + " frames.");
+            Log("Session ended after " + (Hooks.Sync == null ? 0 : Hooks.Sync.Number) + " frames.");
         }
     }
 }

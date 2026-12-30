@@ -1,11 +1,13 @@
 # Only original source, reproducible tests and documentation belong in git.
 /.ecc/
 /Quiver/
+/Quiver-v*/
 /Versus/
 /tools/
 /staging/
 /evidence/
 /test-bin/
+/test-sim/
 /release/
 /local/
 *.log

@@ -19,17 +19,17 @@ jobs:
           curl --fail --location --retry 3 -o cosign https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64
           echo '51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe  cosign' | sha256sum --check
           chmod 755 cosign
-          curl --fail --location --retry 3 -O https://github.com/KaustubhLall/Quiver/releases/download/v0.1.0/Quiver-v0.1.0-win-x86.zip
-          echo '56a702979ca268e53ac68247dcd78caef767bda9772f6307e9bf481dca370a9f  Quiver-v0.1.0-win-x86.zip' > SHA256SUMS.txt
-          echo '2c1e178314f733a2d50c4062513316fce68f7283668dfc27b62f51876e152520  Quiver.exe' >> SHA256SUMS.txt
+          curl --fail --location --retry 3 -O https://github.com/KaustubhLall/Quiver/releases/download/v0.1.1/Quiver-v0.1.1-win-x86.zip
+          echo 'd0533bd2b2c71f1b9a977489caef4de957d0e443da270088ef17bda8c2b30532  Quiver-v0.1.1-win-x86.zip' > SHA256SUMS.txt
+          echo '0a820f7a9e6efbc72940c9e7d862765334541550cdd9163b62e4bb6fd58d8598  Quiver.exe' >> SHA256SUMS.txt
           head -n 1 SHA256SUMS.txt | sha256sum --check
-          unzip -p Quiver-v0.1.0-win-x86.zip Quiver.exe > Quiver.exe
+          unzip -p Quiver-v0.1.1-win-x86.zip Quiver.exe > Quiver.exe
           sha256sum --check SHA256SUMS.txt
       - name: Sign and verify the ZIP and EXE with this workflow identity
         shell: bash
         run: |
           set -euo pipefail
-          for file in Quiver-v0.1.0-win-x86.zip Quiver.exe; do
+          for file in Quiver-v0.1.1-win-x86.zip Quiver.exe; do
             ./cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
             ./cosign verify-blob --bundle "$file.sigstore.json" \
               --certificate-identity "https://github.com/KaustubhLall/Quiver/.github/workflows/sign.yml@refs/heads/main" \
@@ -38,4 +38,4 @@ jobs:
       - name: Attach verified bundles and hashes to this release only
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v0.1.0 --repo KaustubhLall/Quiver SHA256SUMS.txt Quiver-v0.1.0-win-x86.zip.sigstore.json Quiver.exe.sigstore.json
+        run: gh release upload v0.1.1 --repo KaustubhLall/Quiver SHA256SUMS.txt Quiver-v0.1.1-win-x86.zip.sigstore.json Quiver.exe.sigstore.json

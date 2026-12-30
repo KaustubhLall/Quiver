@@ -15,6 +15,16 @@ namespace Quiver
     public static class Hooks
     {
         internal static Frames Sync;
+        internal static Progress Profile;
+        public static void LoadOptions(object options) { if (Profile!=null) Profile.LoadOptions(options); }
+        public static void LoadProgress(object instance) { if (Profile!=null) Profile.Attach(instance); }
+        public static void SaveProgress() { if (Profile!=null) Profile.Save(); }
+        internal static Bindings KeysLocal;
+        static BindingMenu bindingMenu;
+        public static void DrawBindings(object item) { bindingMenu.Render(item); }
+        internal static Func<Frames> Prepare;
+        internal static Func<string> RouteStats = null;
+        static readonly FrameStats Stats = new FrameStats();
         internal static bool Dlc;
         internal static Random RandomSource;
         internal static readonly GamePadState[] Pads = { new Pad().State(), new Pad().State() };
@@ -29,6 +39,8 @@ namespace Quiver
         internal static void Init(Assembly a, int seed)
         {
             RandomSource = new Random(seed);
+            KeysLocal = new Bindings(Program.KeysPath);
+            bindingMenu = new BindingMenu(a, KeysLocal);
             var tf = a.GetType("TowerFall.TFGame", true);
             scene = a.GetType("Monocle.Engine", true).GetProperty("Scene", All);
             random = a.GetType("Monocle.Calc", true).GetField("Random", All);
@@ -63,6 +75,7 @@ namespace Quiver
         }
         public static void BeginRender()
         {
+            if (Clock.IsRunning) Stats.Draw(Clock.Elapsed.TotalMilliseconds);
             saved = (Random)random.GetValue(null);
             random.SetValue(null, cosmetic);
         }
@@ -106,12 +119,15 @@ namespace Quiver
         }
         public static GameTime Before(Game game)
         {
+            if (Sync == null)
+            {
+                Sync = Prepare();
+                Program.Log(String.Format("Agreed input delay: {0} frames ({1:F1} ms at 60 Hz).", Sync.Delay, Sync.Delay*1000.0/60));
+                Clock.Start();
+            }
             int frame = Sync.Number;
-            if (!Clock.IsRunning) Clock.Start();
-            double now = Clock.Elapsed.TotalMilliseconds;
-            if (now > nextTick + 40) nextTick = now;
-            while (Clock.Elapsed.TotalMilliseconds < nextTick) Thread.Sleep(1);
-            nextTick += 1000.0 / 60;
+            if (frame%30==0) SaveProgress();
+            FrameTimer.Pace(Clock,ref nextTick);
             string phase;
             int hash = Signature(game, out phase);
             if (phase != lastScene || frame % 300 == 0)
@@ -120,13 +136,23 @@ namespace Quiver
                     ((bool[])joined.GetValue(null))[0], ((bool[])joined.GetValue(null))[1]));
                 lastScene = phase;
             }
+            double captured = Clock.Elapsed.TotalMilliseconds;
 #if PROBE
             Pad local = Probe.Sample(game, phase, frame, hash);
 #else
             if (game.IsActive && Keyboard.GetState().IsKeyDown(Keys.F12)) game.Exit();
-            Pad local = game.IsActive ? Pad.Read() : new Pad();
+            Pad local;
+            if (phase=="MainMenu/KeyboardConfig")
+                local = KeysLocal.Edit(game.IsActive ? Keyboard.GetState() : default(KeyboardState),
+                    game.IsActive ? GamePad.GetState(PlayerIndex.One) : default(GamePadState),game.IsActive);
+            else
+            {
+                KeysLocal.Close();
+                local = game.IsActive ? Pad.Read(KeysLocal) : new Pad();
+            }
 #endif
             Sync.Step(local, hash, Pads);
+            Stats.Record(Sync,captured,Clock.Elapsed.TotalMilliseconds,RouteStats);
             return new GameTime(TimeSpan.FromTicks((long)frame * 10000000L / 60), TimeSpan.FromTicks(166667));
         }
     }

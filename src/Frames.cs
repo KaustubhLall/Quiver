@@ -18,23 +18,11 @@ namespace Quiver
         static readonly Buttons[] Used = { Buttons.A, Buttons.B, Buttons.X, Buttons.Y, Buttons.Start,
             Buttons.Back, Buttons.LeftShoulder, Buttons.RightShoulder, Buttons.DPadUp, Buttons.DPadDown,
             Buttons.DPadLeft, Buttons.DPadRight };
-        public static Pad Read()
+        public static Pad Read(Bindings bindings)
         {
             GamePadState state = GamePad.GetState(PlayerIndex.One);
-            KeyboardState kb = Keyboard.GetState();
-            Pad pad = new Pad();
+            Pad pad = new Pad { KeysDown = bindings.Translate(Keyboard.GetState()) };
             foreach (var b in Used) if (state.IsButtonDown(b)) pad.KeysDown |= b;
-            if (kb.IsKeyDown(Keys.Left)) pad.KeysDown |= Buttons.DPadLeft;
-            if (kb.IsKeyDown(Keys.Right)) pad.KeysDown |= Buttons.DPadRight;
-            if (kb.IsKeyDown(Keys.Up)) pad.KeysDown |= Buttons.DPadUp;
-            if (kb.IsKeyDown(Keys.Down)) pad.KeysDown |= Buttons.DPadDown;
-            if (kb.IsKeyDown(Keys.Z) || kb.IsKeyDown(Keys.Space)) pad.KeysDown |= Buttons.A;
-            if (kb.IsKeyDown(Keys.X)) pad.KeysDown |= Buttons.X;
-            if (kb.IsKeyDown(Keys.C) || kb.IsKeyDown(Keys.Escape)) pad.KeysDown |= Buttons.B;
-            if (kb.IsKeyDown(Keys.V) || kb.IsKeyDown(Keys.LeftShift)) pad.KeysDown |= Buttons.RightShoulder;
-            if (kb.IsKeyDown(Keys.A)) pad.KeysDown |= Buttons.LeftShoulder;
-            if (kb.IsKeyDown(Keys.S)) pad.KeysDown |= Buttons.Y;
-            if (kb.IsKeyDown(Keys.Enter)) pad.KeysDown |= Buttons.Start;
             pad.X = (short)(state.ThumbSticks.Left.X * 32767);
             pad.Y = (short)(state.ThumbSticks.Left.Y * 32767);
             pad.LT = (byte)(state.Triggers.Left * 255);
@@ -74,39 +62,104 @@ namespace Quiver
         }
     }
 
+    // Lockstep bounds the skew. While I wait for n-d, the other game could
+    // already have sent n+d+1, but cannot go further until I send n+1.
+    // Its latest 2d+2 samples therefore always include the one I need.
     internal sealed class Frames
     {
-        public const int Delay = 5;
+        const int Size = 22;
         readonly Action<byte[]> send;
         readonly Func<byte[]> poll;
         readonly bool host;
-        readonly Queue<byte[]> mine = new Queue<byte[]>();
+        readonly int window;
+        byte[] local = new byte[0], remote = new byte[0];
+        int latest = -1;
         public int Number { get; private set; }
-        public Frames(bool isHost, Action<byte[]> tx, Func<byte[]> rx)
-        { host = isHost; send = tx; poll = rx; }
-        public void Step(Pad sample, int signature, GamePadState[] pads)
+        public readonly int Delay;
+        public int Recovered { get; private set; }
+        public int Retries { get; private set; }
+        public double LastWaitMs { get; private set; }
+
+        public Frames(bool isHost, Action<byte[]> tx, Func<byte[]> rx, int delay)
         {
-            var message = sample.Pack(Number, signature);
-            send(message);
-            mine.Enqueue(message);
-            if (Number >= Delay)
+            if (delay < Timing.Min || delay > Timing.Max) throw new ArgumentOutOfRangeException("delay");
+            host = isHost; send = tx; poll = rx; Delay = delay;
+            window = 2 * delay + 2;
+        }
+        static byte[] At(byte[] history, int offset)
+        {
+            var record = new byte[Size];
+            Buffer.BlockCopy(history, offset * Size, record, 0, Size);
+            return record;
+        }
+        internal void Begin(Pad sample, int signature)
+        {
+            var packet = new byte[Math.Min(window, Number + 1) * Size];
+            Buffer.BlockCopy(local, 0, packet, Size, packet.Length - Size);
+            Buffer.BlockCopy(sample.Pack(Number,signature), 0, packet, 0, Size);
+            local = packet;
+            send(packet);
+        }
+        internal void Retry()
+        {
+            send(local);
+            Retries++;
+        }
+        internal void Receive(byte[] packet)
+        {
+            if (packet.Length < Size) throw new InvalidDataException("Short input history.");
+            int n = BitConverter.ToInt32(packet,4);
+            if (n < 0 || n > Number + Delay + 1 || packet.Length != Math.Min(n+1,window) * Size)
+                throw new InvalidDataException("Invalid input history range.");
+            if (n <= latest) return; // Stale, duplicated or reordered.
+            for (int i=0; i<packet.Length/Size; i++)
+                if (BitConverter.ToInt32(packet,i*Size)!=0x51560101 || BitConverter.ToInt32(packet,i*Size+4)!=n-i)
+                    throw new InvalidDataException("Invalid input history sequence.");
+            int overlap = Math.Min(remote.Length, packet.Length - (n-latest)*Size);
+            for (int i=0; i<overlap; i++)
+                if (remote[i]!=packet[(n-latest)*Size+i])
+                    throw new InvalidDataException("Conflicting copies of a controller sample.");
+            Recovered += n - latest - 1;
+            latest = n;
+            remote = packet;
+        }
+        internal bool Finish(GamePadState[] pads)
+        {
+            int turn = Number - Delay;
+            if (turn >= 0)
             {
-                var sent = mine.Dequeue();
-                int turn = Number - Delay;
-                int hash = BitConverter.ToInt32(sent, 8);
-                var timer = Stopwatch.StartNew();
-                byte[] packet;
-                while ((packet = poll()) == null)
-                {
-                    if (timer.ElapsedMilliseconds > (turn == 0 ? 60000 : 12000))
-                        throw new TimeoutException("Peer stopped responding at frame " + turn + ". Restart both launchers.");
-                    if (Keyboard.GetState().IsKeyDown(Keys.F12)) throw new OperationCanceledException("Stopped with F12.");
-                    Thread.Sleep(1);
-                }
-                pads[host ? 1 : 0] = Pad.Unpack(packet, turn, hash).State();
-                pads[host ? 0 : 1] = Pad.Unpack(sent, turn, hash).State();
+                if (latest < turn) return false;
+                var sent = At(local,Delay);
+                int hash = BitConverter.ToInt32(sent,8);
+                pads[host ? 1 : 0] = Pad.Unpack(At(remote,latest-turn),turn,hash).State();
+                pads[host ? 0 : 1] = Pad.Unpack(sent,turn,hash).State();
             }
             Number++;
+            return true;
+        }
+        public void Step(Pad sample, int signature, GamePadState[] pads)
+        {
+            Begin(sample,signature);
+            long start = Stopwatch.GetTimestamp();
+            double retryAt = 17;
+            for (;;)
+            {
+                // Bound each drain so cancellation and timeout still work under load.
+                for (int i=0; i<16; i++)
+                {
+                    byte[] packet = poll();
+                    if (packet == null) break;
+                    Receive(packet);
+                }
+                LastWaitMs = (Stopwatch.GetTimestamp()-start) * 1000.0 / Stopwatch.Frequency;
+                if (Finish(pads)) return;
+                if (LastWaitMs > (Number == Delay ? 60000 : 12000))
+                    throw new TimeoutException("Peer stopped responding at frame " + (Number-Delay) + ". Restart both launchers.");
+                if (Keyboard.GetState().IsKeyDown(Keys.F12)) throw new OperationCanceledException("Stopped with F12.");
+                // Both peers may be blocked. Re-send the full window even if no new sample is due.
+                if (LastWaitMs >= retryAt) { Retry(); retryAt = LastWaitMs + 17; }
+                FrameTimer.Pause(0.75);
+            }
         }
     }
 }

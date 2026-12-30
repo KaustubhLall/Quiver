@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
+using Microsoft.Xna.Framework.Input;
 using Steamworks;
 
 namespace Quiver
@@ -13,8 +14,10 @@ namespace Quiver
     internal sealed class Lobby : IDisposable
     {
         private const int Channel = 23;
+        private const int FrameChannel = 24;
         private const int MaxPayload = 65536;
-        private const string Protocol = "quiver-1";
+        private const int MaxFramePayload = 14 * 22;
+        private const string Protocol = "quiver-2";
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly CSteamID self;
         private readonly bool localDlc;
@@ -31,6 +34,7 @@ namespace Quiver
 
         public bool IsHost { get; private set; }
         public bool BothDlc { get; private set; }
+        internal string PairId { get { return Progress.PairId(self.m_SteamID,peer.m_SteamID); } }
 
         private Lobby()
         {
@@ -185,6 +189,7 @@ namespace Quiver
         {
             var id = SteamUser.GetSteamID();
             const int count = 120;
+            const int delay = 3;
             int received = 0;
             var clock = Stopwatch.StartNew();
             var accept = Callback<P2PSessionRequest_t>.Create(delegate(P2PSessionRequest_t request)
@@ -193,37 +198,36 @@ namespace Quiver
             });
             try
             {
-                for (int sent = 0; sent < count + Frames.Delay; sent++)
+                Action<byte[]> send = delegate(byte[] data)
                 {
-                    if (sent < count)
-                    {
-                        var payload = new Pad { X = (short)sent }.Pack(sent,1234);
-                        byte[] packet = EncodePacket(7, payload);
-                        if (!SteamNetworking.SendP2PPacket(id,packet,(uint)packet.Length,EP2PSend.k_EP2PSendReliable,Channel))
-                            throw new IOException("Steam declined the self-addressed packet.");
-                    }
-                    if (sent < Frames.Delay) continue;
-                    uint size;
-                    while (!SteamNetworking.IsP2PPacketAvailable(out size,Channel))
-                    {
-                        SteamAPI.RunCallbacks();
-                        if (clock.ElapsedMilliseconds > 8000) throw new TimeoutException("No Steam loopback response.");
-                        Thread.Sleep(1);
-                    }
-                    var b = new byte[30];
-                    CSteamID sender;
-                    uint actual;
-                    if (size!=30 || !SteamNetworking.ReadP2PPacket(b,size,out actual,out sender,Channel) || actual!=30 ||
-                        sender!=id || Pad.Unpack(DecodePacket(7,b),received,1234).X!=received)
-                        throw new IOException("Invalid loopback result.");
+                    SendPacket(id, 7, data, FrameChannel, MaxFramePayload, EP2PSend.k_EP2PSendUnreliable);
+                };
+                Func<byte[]> receive = delegate
+                {
+                    SteamAPI.RunCallbacks();
+                    if (clock.ElapsedMilliseconds > 15000) throw new TimeoutException("No Steam gameplay loopback response.");
+                    return ReadPacket(id, 7, FrameChannel, MaxFramePayload);
+                };
+                var frames = new Frames(true, send, receive, delay);
+                var pads = new GamePadState[2];
+                for (int sent = 0; sent < count + delay; sent++)
+                {
+                    CheckCancel();
+                    frames.Step(new Pad { X = (short)sent }, 1234, pads);
+                    if (sent < delay) { Thread.Sleep(16); continue; }
+                    GamePadState expected = new Pad { X = (short)(sent - delay) }.State();
+                    if (!pads[0].Equals(expected) || !pads[1].Equals(expected))
+                        throw new IOException("Local and remote gameplay loopback samples disagreed at frame " + received + ".");
                     received++;
+                    Thread.Sleep(16);
                 }
-                Program.Log("PASS: 120 ordered controller samples via Steam P2P loopback to this account.");
+                if (received != count) throw new IOException("Incomplete gameplay loopback result.");
+                Program.Log("PASS: 120 delayed gameplay samples agreed locally and remotely via Steam unreliable P2P channel 24 to this account.");
             }
             finally
             {
                 accept.Unregister();
-                SteamNetworking.CloseP2PChannelWithUser(id,Channel);
+                SteamNetworking.CloseP2PChannelWithUser(id,FrameChannel);
             }
         }
 
@@ -397,15 +401,26 @@ namespace Quiver
         }
 
         public void Send(byte[] data)
+        { SendOnChannel(data, Channel, MaxPayload, EP2PSend.k_EP2PSendReliable); }
+
+        public void SendFrame(byte[] data)
+        { SendOnChannel(data, FrameChannel, MaxFramePayload, EP2PSend.k_EP2PSendUnreliable); }
+
+        private void SendOnChannel(byte[] data, int channel, int maxPayload, EP2PSend sendType)
         {
             ThrowIfFailed();
             if (!ready) throw new InvalidOperationException("Lobby is not ready.");
-            byte[] packet = EncodePacket(lobby.m_SteamID, data);
-            if (!SteamNetworking.SendP2PPacket(peer, packet, (uint)packet.Length, EP2PSend.k_EP2PSendReliable, Channel))
-            { Fail("Steam could not queue a reliable P2P packet."); ThrowIfFailed(); }
+            try { SendPacket(peer, lobby.m_SteamID, data, channel, maxPayload, sendType); }
+            catch (IOException error) { Fail(error.Message); ThrowIfFailed(); }
         }
 
         public byte[] Poll()
+        { return PollOnChannel(Channel, MaxPayload); }
+
+        public byte[] PollFrame()
+        { return PollOnChannel(FrameChannel, MaxFramePayload); }
+
+        private byte[] PollOnChannel(int channel, int maxPayload)
         {
             ThrowIfFailed();
             SteamAPI.RunCallbacks();
@@ -417,25 +432,57 @@ namespace Quiver
                 else if (!CheckReady()) Fail("Peer metadata is no longer available.");
                 ThrowIfFailed();
             }
+            try { return ReadPacket(peer, lobby.m_SteamID, channel, maxPayload); }
+            catch (IOException error) { Fail(error.Message); ThrowIfFailed(); return null; }
+        }
+
+        private static void SendPacket(CSteamID target, ulong lobbyId, byte[] data,
+            int channel, int maxPayload, EP2PSend sendType)
+        {
+            byte[] packet = EncodePacket(lobbyId, data, maxPayload);
+            if (!SteamNetworking.SendP2PPacket(target, packet, (uint)packet.Length, sendType, channel))
+                throw new IOException("Steam could not queue a P2P packet on channel " + channel + ".");
+        }
+
+        private static byte[] ReadPacket(CSteamID expectedPeer, ulong lobbyId, int channel, int maxPayload)
+        {
             uint size;
-            if (!SteamNetworking.IsP2PPacketAvailable(out size, Channel)) return null;
-            if (size < 9 || size > MaxPayload + 8)
-            { Fail("Rejected an invalid or oversized P2P packet."); ThrowIfFailed(); }
+            if (!SteamNetworking.IsP2PPacketAvailable(out size, channel)) return null;
+            if (size < 9 || size > maxPayload + 8)
+                throw new IOException("Rejected an invalid or oversized P2P packet on channel " + channel + ".");
             byte[] packet = new byte[(int)size];
             uint read;
             CSteamID sender;
-            if (!SteamNetworking.ReadP2PPacket(packet, size, out read, out sender, Channel))
-            { Fail("Steam could not read the queued P2P packet."); ThrowIfFailed(); }
-            if (sender != peer) { SteamNetworking.CloseP2PSessionWithUser(sender); return null; }
+            if (!SteamNetworking.ReadP2PPacket(packet, size, out read, out sender, channel))
+                throw new IOException("Steam could not read the queued P2P packet on channel " + channel + ".");
+            if (sender != expectedPeer) { SteamNetworking.CloseP2PSessionWithUser(sender); return null; }
             if (read != size) return null;
-            return DecodePacket(lobby.m_SteamID, packet);
+            return DecodePacket(lobbyId, packet, maxPayload);
+        }
+
+        public string RouteStats()
+        {
+            const string unavailable = "route=unavailable queued=unavailable";
+            if (disposed || !ready || peer.m_SteamID == 0) return unavailable;
+            try
+            {
+                P2PSessionState_t state;
+                if (!SteamNetworking.GetP2PSessionState(peer, out state)) return unavailable;
+                string route = state.m_bConnectionActive == 0 ? "unavailable" :
+                    (state.m_bUsingRelay != 0 ? "relay" : "direct");
+                return "route=" + route + " queued=" + state.m_nPacketsQueuedForSend.ToString(CultureInfo.InvariantCulture);
+            }
+            catch { return unavailable; }
         }
 
         // Pure framing functions also permit offline boundary checks without starting Steam.
         internal static byte[] EncodePacket(ulong lobbyId, byte[] data)
+        { return EncodePacket(lobbyId, data, MaxPayload); }
+
+        private static byte[] EncodePacket(ulong lobbyId, byte[] data, int maxPayload)
         {
-            if (data == null || data.Length == 0 || data.Length > MaxPayload)
-                throw new ArgumentException("Payload must contain 1 to 65536 bytes.", "data");
+            if (data == null || data.Length == 0 || data.Length > maxPayload)
+                throw new ArgumentException("Payload must contain 1 to " + maxPayload + " bytes.", "data");
             byte[] packet = new byte[data.Length + 8];
             Buffer.BlockCopy(BitConverter.GetBytes(lobbyId), 0, packet, 0, 8);
             Buffer.BlockCopy(data, 0, packet, 8, data.Length);
@@ -443,8 +490,11 @@ namespace Quiver
         }
 
         internal static byte[] DecodePacket(ulong lobbyId, byte[] packet)
+        { return DecodePacket(lobbyId, packet, MaxPayload); }
+
+        private static byte[] DecodePacket(ulong lobbyId, byte[] packet, int maxPayload)
         {
-            if (packet == null || packet.Length < 9 || packet.Length > MaxPayload + 8 ||
+            if (packet == null || packet.Length < 9 || packet.Length > maxPayload + 8 ||
                 BitConverter.ToUInt64(packet, 0) != lobbyId) return null;
             byte[] data = new byte[packet.Length - 8];
             Buffer.BlockCopy(packet, 8, data, 0, data.Length);
@@ -462,7 +512,11 @@ namespace Quiver
             if (sessionFail != null) sessionFail.Unregister();
             if (created != null) created.Cancel();
             if (joined != null) joined.Cancel();
-            if (peer.m_SteamID != 0) SteamNetworking.CloseP2PChannelWithUser(peer, Channel);
+            if (peer.m_SteamID != 0)
+            {
+                SteamNetworking.CloseP2PChannelWithUser(peer, Channel);
+                SteamNetworking.CloseP2PChannelWithUser(peer, FrameChannel);
+            }
             if (entered && lobby.m_SteamID != 0) SteamMatchmaking.LeaveLobby(lobby);
             ready = false;
         }

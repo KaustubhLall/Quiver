@@ -1,7 +1,7 @@
-param([ValidateSet('quest','versus','dark')] [string]$Mode = 'quest',[int]$Frames=1250)
+param([ValidateSet('quest','versus','dark','controls')] [string]$Mode = 'quest',[int]$Frames=1250)
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
-if (Get-Process -Name TowerFall -ErrorAction SilentlyContinue) { throw 'Original game is running. Skipping live pair.' }
+if (Get-Process -Name TowerFall,Quiver -ErrorAction SilentlyContinue) { throw 'Game or launcher already running. Skipping live pair.' }
 $pipe='QuiverTest'+[Guid]::NewGuid().ToString('N')
 $dir=(Resolve-Path 'test-bin').Path
 New-Item -ItemType Directory -Force -Path 'evidence' | Out-Null
