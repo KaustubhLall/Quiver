@@ -1,0 +1,57 @@
+name: Regression and scripts
+on:
+  push:
+    branches: [main, quest-beta]
+  pull_request:
+    branches: [main, quest-beta]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Gameplay regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project tests/ci/Regression.csproj -c Release
+  scripts:
+    name: PowerShell analysis
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./security/Analyze.ps1
+        shell: pwsh
+  workflows:
+    name: Workflow security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check workflow syntax and security
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o lint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  lint.tgz' | sha256sum -c
+          tar -xzf lint.tgz actionlint
+          curl -fsSL --retry 3 -o zizmor.tgz https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          echo '00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50  zizmor.tgz' | sha256sum -c
+          tar -xzf zizmor.tgz zizmor
+          cd "$GITHUB_WORKSPACE"
+          # v1.7.12 predates the cache-mode key used by the official Scorecard template.
+          "$RUNNER_TEMP/actionlint" -ignore 'unexpected key "cache-mode"'
+          "$RUNNER_TEMP/zizmor" --offline --no-progress .

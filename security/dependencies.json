@@ -1,0 +1,31 @@
+{
+  "name": "Quiver",
+  "tag": "v1.0.0",
+  "zip": "Quiver-v1.0.0-win-x86.zip",
+  "sha256": "b513cfda1e574fca8b52dc21180c3938944b8b7117bc4ca7b0cbfb7b0f28dede",
+  "binary": "Quiver.exe",
+  "binarySha256": "2ab912d55e0645907ce8c338cceae795905e99ccadafbc12fe3ece5af23a9c00",
+  "files": [
+    "Cecil-LICENSE.txt",
+    "KNOWN_ISSUES.md",
+    "Mono.Cecil.dll",
+    "Quiver.exe",
+    "README.md",
+    "TESTING.md"
+  ],
+  "script": "build.ps1",
+  "downloads": {
+    "Mono.Cecil": {
+      "version": "0.11.6",
+      "url": "https://api.nuget.org/v3-flatcontainer/mono.cecil/0.11.6/mono.cecil.0.11.6.nupkg",
+      "sha256": "d2a23832aaa948ba9a01acc42b5726e34c5f995958f1b30d45c0e7c70b3a72d5",
+      "entry": "lib/net40/Mono.Cecil.dll"
+    }
+  },
+  "nuget": {
+    "Mono.Cecil": "0.11.6",
+    "Steamworks.NET": "7.0.0",
+    "SharpDX": "2.6.0",
+    "SharpDX.DirectInput": "2.6.0"
+  }
+}

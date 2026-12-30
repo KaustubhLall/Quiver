@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Fetch the reviewed ZIP from the v1.0.0 draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,6 +39,14 @@ jobs:
           head -n 1 SHA256SUMS.txt | sha256sum --check
           unzip -p Quiver-v1.0.0-win-x86.zip Quiver.exe > Quiver.exe
           sha256sum --check SHA256SUMS.txt
+      - name: Scan the reviewed draft and verify dependency pins before signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/draft"
+          cp Quiver-v1.0.0-win-x86.zip "$RUNNER_TEMP/draft/"
+          python3 security/inventory.py --zip Quiver-v1.0.0-win-x86.zip --out "$RUNNER_TEMP/draft.cdx.json" --downloads "$RUNNER_TEMP/draft/downloads"
+          bash security/clamav.sh "$RUNNER_TEMP/draft"
       - name: Sign and verify the ZIP and EXE with this workflow identity
         shell: bash
         run: |

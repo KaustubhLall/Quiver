@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    groups:
+      workflow-dependencies:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: quest-beta
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    groups:
+      quest-workflow-dependencies:
+        patterns: ['*']
