@@ -41,3 +41,14 @@ Setup checks SHA-256 before extracting each archive. It checks the original libr
 - The original TF.EX archive includes MessagePack 2.5.302, which matches [CVE-2026-92707](https://github.com/advisories/GHSA-qhrr-8q5h-9q3h). The advisory concerns denial of service during certain deserialization operations. No claim is made about exposure in TF.EX. The beta setup uses 2.5.303 before first launch. Both NuGet package signatures verified with the .NET SDK. Do not copy the mod into a stock 0.38.0 installation.
 - The [advisory check](coop/check-advisories.ps1) returned zero matches from OSV and GitHub Advisory Database for the nine package name/version pairs checked after that change. These queries send version labels only. The installed game's assembly names and versions are hints. This check does not identify every dependency or cover the complete native stack.
 - No independent security audit or public multiplayer testing has taken place. Use a trusted private room. Remove account details and room codes from logs before sharing.
+
+## GitHub inventory verification
+
+Download [quest-v0.1.0-beta.1.cdx.json](https://github.com/KaustubhLall/Quiver/releases/download/quest-v0.1.0-beta.1/quest-v0.1.0-beta.1.cdx.json) alongside the ZIP. With GitHub CLI installed, run these commands from the download folder.
+
+```powershell
+gh attestation verify Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip -R KaustubhLall/Quiver --signer-workflow KaustubhLall/Quiver/.github/workflows/release-audit.yml --predicate-type https://cyclonedx.org/bom
+gh attestation verify quest-v0.1.0-beta.1.cdx.json -R KaustubhLall/Quiver --signer-workflow KaustubhLall/Quiver/.github/workflows/release-audit.yml
+```
+
+The first command verifies the inventory associated with the signed release. The second verifies how GitHub Actions generated the inventory file. The Quiver binaries were compiled locally using the installed game libraries. For the ZIP and executable code, use the separate Cosign checks above. The [security policy](SECURITY.md) explains the coverage limits.
