@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import uuid
 from urllib.request import urlopen
 from zipfile import ZipFile
 
@@ -152,6 +153,9 @@ if __name__ == "__main__":
     args = cli.parse_args()
     pins = json.loads(Path(__file__).with_name("dependencies.json").read_text(encoding="utf-8"))
     bom = inventory(pins, args.zip, args.downloads)
+    # A distinct, repeatable CycloneDX serial for every inventory revision.
+    content = json.dumps(bom, sort_keys=True, separators=(",", ":")).encode()
+    bom["serialNumber"] = uuid.uuid5(uuid.NAMESPACE_URL, REPO + "/sbom/" + sha(content)).urn
     args.out.parent.mkdir(exist_ok=True, parents=True)
     args.out.write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("Verified", pins["zip"], pins["sha256"], "and wrote", args.out)
