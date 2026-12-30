@@ -1,0 +1,26 @@
+name: Weekly security refresh
+on:
+  schedule:
+    - cron: '23 10 * * 2'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refresh:
+    if: github.repository == 'KaustubhLall/Quiver' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Refresh both branches using their own pinned inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for branch in main quest-beta; do
+            for workflow in codeql.yml quality.yml dependencies.yml release-audit.yml; do
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$branch"
+            done
+          done

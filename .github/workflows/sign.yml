@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Fetch the reviewed ZIP from the quest-v0.1.0-beta.1 draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,6 +40,14 @@ jobs:
           head -n 1 SHA256SUMS.txt | sha256sum --check
           unzip -p Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip QuiverCoop/QuiverCoop.dll > QuiverCoop.dll
           sha256sum --check SHA256SUMS.txt
+      - name: Scan the reviewed draft and verify dependency pins before signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/draft"
+          cp Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip "$RUNNER_TEMP/draft/"
+          python3 security/inventory.py --zip Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip --out "$RUNNER_TEMP/draft.cdx.json" --downloads "$RUNNER_TEMP/draft/downloads"
+          bash security/clamav.sh "$RUNNER_TEMP/draft"
       - name: Sign and verify the ZIP and mod DLL with this workflow identity
         shell: bash
         run: |

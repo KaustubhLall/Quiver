@@ -18,5 +18,5 @@ try{
 } finally {$archive.Dispose()}
 $hash=(Get-FileHash -LiteralPath $zip).Hash
 "$hash  $(Split-Path -Leaf $zip)" | Set-Content "$dir\SHA256SUMS.txt" -Encoding ascii
-Write-Host "Packaged $zip"
-Write-Host $hash
+Write-Information -InformationAction Continue -MessageData "Packaged $zip"
+Write-Information -InformationAction Continue -MessageData $hash

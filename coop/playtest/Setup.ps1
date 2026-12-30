@@ -24,7 +24,7 @@ if (Test-Path -LiteralPath $Target) { throw 'Choose an empty new target director
 function Get-CheckedPackage([string]$Url,[string]$Digest) {
     $file=Join-Path $Cache ([IO.Path]::GetFileName(([uri]$Url).AbsolutePath))
     if (!(Test-Path -LiteralPath $file)) {
-        Write-Host "Downloading $Url"
+        Write-Information -InformationAction Continue -MessageData "Downloading $Url"
         $ProgressPreference='SilentlyContinue'
         Invoke-WebRequest -Uri $Url -OutFile $file -UseBasicParsing
     }
@@ -66,4 +66,4 @@ if (Test-Path -LiteralPath "$PSScriptRoot\QuiverCoop\QuiverCoop.dll") {
     Copy-Item -LiteralPath "$PSScriptRoot\QuiverCoop" -Destination "$rise\Mods\QuiverCoop" -Recurse
 }
 [IO.File]::WriteAllText("$Target\ready.txt",$privateGame)
-Write-Host "Isolated preview ready at $rise"
+Write-Information -InformationAction Continue -MessageData "Isolated preview ready at $rise"

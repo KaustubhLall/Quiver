@@ -1,0 +1,61 @@
+{
+  "name": "Quiver Quest for TF.EX",
+  "tag": "quest-v0.1.0-beta.1",
+  "zip": "Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip",
+  "sha256": "32e3b8fc43ef090708df13ba4d907b38e798d6036c0d385d9295868fd52f920a",
+  "binary": "QuiverCoop/QuiverCoop.dll",
+  "binarySha256": "0d6daaac3135cbb0dd0b7715424f1138a16a9b7304e00ec002385b779083fbc3",
+  "files": [
+    "Play Quiver Quest.cmd",
+    "QuiverCoop/QuiverCoop.dll",
+    "QuiverCoop/meta.json",
+    "README.txt",
+    "Setup.ps1",
+    "Source/coop/Campaign.cs",
+    "Source/coop/ConfirmedInputs.cs",
+    "Source/coop/QuestSession.cs",
+    "Source/coop/QuiverCoop.csproj",
+    "Source/coop/build.ps1",
+    "Source/coop/meta.json",
+    "Source/coop/module/QuiverCoop.csproj",
+    "Source/coop/module/QuiverModule.cs",
+    "Source/coop/test-pair.ps1",
+    "Source/coop/tests/LoopbackDelay.cs"
+  ],
+  "script": "coop/playtest/Setup.ps1",
+  "downloads": {
+    "FortRise": {
+      "version": "5.5.2",
+      "url": "https://github.com/FortRise/FortRise/releases/download/5.5.2/FortRise.v5.5.2-win-x64.zip",
+      "sha256": "ac6cb3f8be17bbcbb5cbbc171f6444727e9b57a8ed95e163b888d1040a63a5a7"
+    },
+    "TF.EX": {
+      "version": "0.38.0",
+      "url": "https://github.com/Fcornaire/TF.EX/releases/download/v0.38.0/DShad.TF.EX-v0.38.0.zip",
+      "sha256": "27e680de42bfa5b9cb944e692e65e924acba57389bd7db5063b2dd6f279244dd"
+    },
+    "MessagePack": {
+      "version": "2.5.303",
+      "url": "https://api.nuget.org/v3-flatcontainer/messagepack/2.5.303/messagepack.2.5.303.nupkg",
+      "sha256": "19aca311c55a6a2a41f5a14ec7e1834fd207ba2d1b22cf7f7611d386453e09cd",
+      "entry": "lib/net6.0/MessagePack.dll"
+    },
+    "MessagePack.Annotations": {
+      "version": "2.5.303",
+      "url": "https://api.nuget.org/v3-flatcontainer/messagepack.annotations/2.5.303/messagepack.annotations.2.5.303.nupkg",
+      "sha256": "ca376151a17a467fc38c5002757b794b12eb9942a750ae0372750d64b42a621d",
+      "entry": "lib/netstandard2.0/MessagePack.Annotations.dll"
+    }
+  },
+  "nuget": {
+    "Lib.Harmony.Thin": "2.4.0",
+    "Microsoft.Extensions.Logging.Abstractions": "9.0.6",
+    "MonoMod.Utils": "25.0.12",
+    "MessagePack": "2.5.303",
+    "MessagePack.Annotations": "2.5.303",
+    "Mono.Cecil": "0.11.6",
+    "Steamworks.NET": "7.0.0",
+    "SharpDX": "2.6.0",
+    "SharpDX.DirectInput": "2.6.0"
+  }
+}

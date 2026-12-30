@@ -1,0 +1,32 @@
+name: Dependency audit
+on:
+  push:
+    branches: [main, quest-beta]
+  pull_request:
+    branches: [main, quest-beta]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: OSV and GitHub advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the version list for this branch
+        shell: pwsh
+        run: |
+          $expected = (Get-Content security/dependencies.json -Raw | ConvertFrom-Json -AsHashtable).nuget
+          $file = if (Test-Path 'coop/check-advisories.ps1') { './coop/check-advisories.ps1' } else { './tests/check-advisories.ps1' }
+          $results = @(& $file)
+          $results | Format-Table
+          if ($results.Count -ne $expected.Count) { throw 'Missing advisory coverage' }
+          foreach ($name in $expected.Keys) {
+            $rows = @($results | Where-Object { $_.Package -ceq $name -and $_.Version -eq $expected[$name] })
+            if ($rows.Count -ne 1 -or $rows[0].OSV -ne 0 -or $rows[0].GitHub -ne 0) { throw "Review $name" }
+          }

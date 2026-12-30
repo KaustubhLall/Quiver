@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefineConstants>$(DefineConstants);QUEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Frames.cs;../../src/Timing.cs;../../src/Progress.cs;../../src/Bindings.cs;../NetworkTest.cs" />
+    <Compile Include="../../coop/ConfirmedInputs.cs" />
+  </ItemGroup>
+</Project>

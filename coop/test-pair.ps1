@@ -25,7 +25,7 @@ try {
         if((Get-Content "$d/launch_override.json" -Raw | ConvertFrom-Json).GamePath -ne $path){throw 'Not an isolated game copy.'}
         $p=Start-Process -FilePath "$d/FortRise.exe" -WorkingDirectory $d -ArgumentList '--nointro' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$logs/$side.txt" -RedirectStandardError "$logs/$side.err"
         $started[$side]=$p
-        Write-Host "Created isolated $side PID $($p.Id), log $logs"
+        Write-Information -InformationAction Continue -MessageData "Created isolated $side PID $($p.Id), log $logs"
     }
     $timer=[Diagnostics.Stopwatch]::StartNew()
     while($timer.Elapsed.TotalSeconds -lt $Timeout){
@@ -61,4 +61,4 @@ foreach($side in $sides){
 $a=@(Get-Content "$logs/host.log"|Where-Object {$_ -match ' CHECK '} |ForEach-Object {$_ -replace '^.* CHECK ',''})
 $b=@(Get-Content "$logs/guest.log"|Where-Object {$_ -match ' CHECK '} |ForEach-Object {$_ -replace '^.* CHECK ',''})
 if(($a -join "|") -ne ($b -join "|")) {Compare-Object $a $b|Select-Object -First 4;throw 'Divergent simulation samples'}
-Write-Host "PASS $($a.Count) matching Quest position samples."
+Write-Information -InformationAction Continue -MessageData "PASS $($a.Count) matching Quest position samples."

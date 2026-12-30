@@ -1,0 +1,76 @@
+name: Malware and signatures
+on:
+  push:
+    branches: [main, quest-beta]
+  pull_request:
+    branches: [main, quest-beta]
+  workflow_dispatch:
+    inputs:
+      attest:
+        description: Publish a GitHub SBOM attestation for the verified release
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  audit:
+    name: Release integrity and ClamAV
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.pins.outputs.digest }}
+      file: ${{ steps.pins.outputs.file }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify public assets, generate CycloneDX and scan archives
+        run: bash security/audit.sh
+      - name: Record verified release
+        id: pins
+        run: |
+          jq -r '"digest=sha256:" + .sha256, "file=" + .zip' security/dependencies.json >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inventory
+          path: ${{ runner.temp }}/inventory/*.cdx.json
+          if-no-files-found: error
+          retention-days: 5
+
+  attest:
+    if: github.event_name == 'workflow_dispatch' && inputs.attest && github.repository == 'KaustubhLall/Quiver' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/quest-beta')
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: inventory
+          path: inventory
+      - name: Identify the single generated SBOM
+        id: bom
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(inventory/*.cdx.json)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+      - name: Attest the inventory for this specific signed ZIP
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ needs.audit.outputs.file }}
+          subject-digest: ${{ needs.audit.outputs.digest }}
+          sbom-path: ${{ steps.bom.outputs.path }}
+          create-storage-record: false
+      - name: Record generation provenance of the inventory itself
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.bom.outputs.path }}
+          create-storage-record: false
