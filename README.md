@@ -1,17 +1,19 @@
-# Quiver
+# Quiver · TowerFall online for two
 
-An experimental two-player netplay launcher for the Windows Steam version of **TowerFall Ascension**. Each player runs the game locally. A private Steam lobby connects two friends and the mod exchanges controller samples, with no video stream or separate matchmaking service.
+Play **Quest, Dark World or Versus** with a Steam friend on separate Windows PCs. Each PC runs its own copy of TowerFall Ascension. Quiver uses a private Steam lobby and sends controller inputs between the games. No video streaming, extra account or dedicated server is required.
 
-This is an unofficial project. You need your own licensed Steam installation. No game executable, art, music, Steam binaries or decompiled game files are included.
+**[Download Quiver v1.0.0 for Windows](https://github.com/KaustubhLall/Quiver/releases/tag/v1.0.0)** · [Verify your download](https://github.com/KaustubhLall/Quiver/blob/v1.0.0/VERIFY.md) · [Known issues and fixes](https://github.com/KaustubhLall/Quiver/blob/v1.0.0/KNOWN_ISSUES.md) · [Interactive walkthrough](https://kaustubh-lall.dev/projects/quiver/)
 
-[Download 0.1.1 for Windows](https://github.com/KaustubhLall/Quiver/releases/tag/v0.1.1) · [Verify signatures and scan results](https://github.com/KaustubhLall/Quiver/blob/main/VERIFY.md) · [Original timing model](https://kaustubh-lall.dev/projects/quiver/)
+Quiver is an unofficial mod. Each player needs a licensed Windows Steam installation of **TowerFall Ascension 1.3.3.3, Steam build 27632138**. Both players need the expansion to play Dark World. The ZIP contains no game executable, assets, music, Steam binaries or decompiled game files.
 
-**Upgrade both PCs together.** Version 0.1.1 uses a new protocol. Extract it into a new folder after closing the old launcher. Sessions played on 0.1.0 did not write a save, so their progress cannot be imported.
+## Upgrading
+
+Close both launchers. Extract `Quiver-v1.0.0-win-x86.zip` into a fresh folder on each PC. Version 1.0.0 keeps the gameplay protocol, pair profiles and local keyboard bindings from 0.1.1. Keep the files under `%LOCALAPPDATA%\Quiver` in place. Version 0.1.0 never wrote a save, so those sessions cannot be imported.
 
 ## Play with a friend
 
 1. On **both PCs**, launch TowerFall normally once through Steam, then exit the game. Stay signed in to Steam online. Both players must be Steam friends.
-2. Download the same Windows ZIP from [Releases](https://github.com/KaustubhLall/Quiver/releases), extract it into its own writable folder, and run **Quiver.exe**. Keep the other files beside the launcher. No administrator access is needed.
+2. Download **Quiver-v1.0.0-win-x86.zip** from [Releases](https://github.com/KaustubhLall/Quiver/releases/tag/v1.0.0), extract it into its own writable folder, and run **Quiver.exe**. Keep the other files beside the launcher. No administrator access is needed.
 3. **Guest first** — choose **J**, press Enter, and select the host's number from the friend list. Wait at the invite prompt.
 4. **Host** — choose **H**, select the guest, then type **INVITE** and press Enter. Only that command sends the invitation.
 5. **Guest** — accept the Steam lobby invitation while Quiver is waiting. If Steam doesn't deliver the callback, paste the numeric lobby ID displayed by the host into Quiver and press Enter.
@@ -43,16 +45,18 @@ Bindings persist in `%LOCALAPPDATA%\Quiver\Quiver.keys`. Quiver sends no key nam
 
 Quiver writes a separate paired profile to **both PCs** under `%LOCALAPPDATA%\Quiver`. Each pair of Steam accounts has one profile. You can switch hosts. When you reconnect, Quiver combines earned Quest and Dark World clears, tower reveals and completed unlock flags. It keeps the faster positive times and the larger attempt and death counts. The more recently revised settings win, with the host breaking ties. These include volume, fullscreen, effects, replay options and hold to pause. Keep the .qvp file and its .bak backup together.
 
-Finish the stage and let the results appear before quitting. An unfinished round cannot resume mid-level. This preview excludes Trials, partial yellow-gem collections, Steam achievements, Versus unlock counters and the original game's save. An in-game reset on one PC cannot erase a clear that still exists on the other. Check Quiver.log for write errors.
+Finish the stage and let the results appear before quitting. An unfinished round cannot resume mid-level. Quiver excludes Trials, partial yellow-gem collections, Steam achievements, Versus unlock counters and the original game's save. An in-game reset on one PC cannot erase a clear that still exists on the other. Check Quiver.log for write errors.
 
-## Scope of this preview
+## Compatibility and limitations
 
 - Supports Steam Windows build **27632138** (game version 1.3.3.3) with XNA 4 and .NET Framework 4.5 or newer. It checks the game and Steam library hashes and requires a logged-in account with the game license. Dark World is available only when both players have it installed and licensed.
 - The mod leaves the installed game files alone and disables the normal save coroutine. Keep it in a separate directory.
 - After loading, both games agree on 2–6 frames of delay using the measured connection. A stable 60–80 ms round trip typically selects three frames, about 50 ms at 60 Hz. Rendering and hardware add more latency. Late inputs can still pause play. A disagreement in sampled state ends the session. There is no rollback, mid-game joining or automatic resync.
 - Look in each PC's local Quiver.log for the agreed delay and timing entries every 300 updates. Sample-to-apply measures controller sampling through input delivery to the game. Receive time includes polling and waiting. Draw gaps measure time between calls to draw the game. Recovered counts samples supplied by a later packet, including out-of-order arrival. Route and queued packets describe Steam at the time of logging.
-- Use the stock levels. Workshop, editor, simultaneous mods and more than two players are outside this preview. Local testing cannot establish cross-PC determinism, invite delivery or network quality.
-- Use this with a trusted Steam friend. The game ships the legacy [Steam P2P API](https://partner.steamgames.com/doc/api/isteamnetworking), which can establish a direct connection or use a relay. Never post private lobby IDs. Quiver has no telemetry service. Review the local Quiver.log for troubleshooting and remove personal paths before sharing it.
+- Use the stock levels. Workshop, editor, simultaneous mods and more than two players are unsupported. Local testing cannot establish cross-PC determinism, invite delivery or network quality.
+- Use this with a trusted Steam friend. The game ships the legacy [Steam P2P API](https://partner.steamgames.com/doc/api/isteamnetworking), which can establish a direct connection or use a relay. Never post private lobby IDs. Quiver has no telemetry service. Review the local Quiver.log for troubleshooting. Copy it before restarting, then remove personal paths and identifiers before sharing excerpts.
+
+See [Known issues and fixes](https://github.com/KaustubhLall/Quiver/blob/v1.0.0/KNOWN_ISSUES.md) for invite timeouts, lost input, profile recovery and controller setup. [Report a bug](https://github.com/KaustubhLall/Quiver/issues/new/choose) with the steps and version.
 
 ## Build and verify
 
@@ -65,11 +69,11 @@ On Windows with PowerShell and the Steam game installed, run `./build.ps1` from 
 | `Quiver.exe --lobby-check` | Create a private two-seat Steam lobby, verify metadata, then lock and leave without sending an invite |
 | `Quiver.exe --loopback-check` | Send 120 synthetic controller samples to the same Steam account and check their order and contents |
 
-Run `./build.ps1 -Simulation` for offline checks of host swaps, keyboard changes and packet timing. The build folders are `Quiver-v0.1.1` for release, `test-sim` for simulations and `test-bin` for game probes.
+Run `./build.ps1 -Simulation` for offline checks of host swaps, keyboard changes and packet timing. The build folders are `Quiver-v1.0.0` for release, `test-sim` for simulations and `test-bin` for game probes.
 
 For an integration test, close the game, run `./build.ps1 -Probe`, then `./tests/run-pair.ps1 -Mode quest -Frames 1450` from the source folder. Modes are `quest`, `dark`, `versus` and `controls`. This starts two muted, licensed game processes on one Windows computer. A named pipe carries each frame in place of Steam P2P. The probe supplies test inputs, checks the requested mode or keyboard editor, and saves logs locally. The test executable is separate from the release.
 
-See [the test report](TESTING.md) for observed results and the two-account test plan.
+See [the test report](https://github.com/KaustubhLall/Quiver/blob/v1.0.0/TESTING.md) for observed results and the two-account test plan.
 
 ## How it works
 

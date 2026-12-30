@@ -12,6 +12,13 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Steamworks;
 
+[assembly: AssemblyTitle("Quiver")]
+[assembly: AssemblyProduct("Quiver")]
+[assembly: AssemblyDescription("Two-player netplay launcher for TowerFall Ascension")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0")]
+
 namespace Quiver
 {
     internal static class Program
@@ -70,7 +77,7 @@ namespace Quiver
                 LogPath = Path.Combine(Home, "probe-" + (args.Length > 0 && args[0]=="host" ? "host" : "guest") + ".log");
 #endif
                 File.WriteAllText(LogPath,"");
-                Log("QUIVER 0.1.1  |  two-player TowerFall  |  experimental");
+                Log("QUIVER 1.0.0  |  two-player TowerFall  |  unofficial");
                 Root = FindGame();
                 Match("TowerFall.exe","C1CEC3B29B815E1CFC2755E1B471C6BBE37C915E466779E4B5D756C9B873A55D");
                 Match("Steamworks.NET.dll","A472B4020C768E7C0D1F650FCF1B0BBCD6A45050B9229C36CD15761DD1C28797");

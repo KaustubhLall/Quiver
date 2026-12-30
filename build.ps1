@@ -4,7 +4,7 @@ if ($Probe -and $Simulation) { throw 'Choose either the game probe or the offlin
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
-$out = if ($Simulation) { 'test-sim' } elseif ($Probe) { 'test-bin' } else { 'Quiver-v0.1.1' }
+$out = if ($Simulation) { 'test-sim' } elseif ($Probe) { 'test-bin' } else { 'Quiver-v1.0.0' }
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 $package = 'tools\cecil.zip'
 if (!(Test-Path -LiteralPath $package)) {

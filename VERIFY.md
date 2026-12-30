@@ -1,8 +1,8 @@
-# Verify the Quiver 0.1.1 preview
+# Verify Quiver v1.0.0
 
-[Download the release](https://github.com/KaustubhLall/Quiver/releases/tag/v0.1.1) from this repository. Verify the **ZIP** and the **Quiver.exe inside it** with their detached [Sigstore signatures](https://github.com/sigstore/cosign#identity-based-blob-signing-and-verification). The [signing workflow](https://github.com/KaustubhLall/Quiver/actions/workflows/sign.yml) checks the reviewed hashes, signs those bytes, then verifies both bundles. This process signs a locally built release. It does not independently reproduce the build. If the bundles are missing, wait for the signing job before running the download.
+[Download the release](https://github.com/KaustubhLall/Quiver/releases/tag/v1.0.0) from this repository. Verify the **ZIP** and the **Quiver.exe inside it** with their detached [Sigstore signatures](https://github.com/sigstore/cosign#identity-based-blob-signing-and-verification). The [signing workflow](https://github.com/KaustubhLall/Quiver/actions/workflows/sign.yml) checks the reviewed hashes, signs those bytes, then verifies both bundles. This process signs a locally built release. It does not independently reproduce the build. Only run the download after both bundles verify.
 
-For the previous version, use the [0.1.0 verification instructions](https://github.com/KaustubhLall/Quiver/blob/614c81272c38c713c9100c23a1adb0fcc31d081d/VERIFY.md).
+For earlier previews, see the [0.1.1 verification guide](https://github.com/KaustubhLall/Quiver/blob/v0.1.1/VERIFY.md) or [0.1.0 verification guide](https://github.com/KaustubhLall/Quiver/blob/614c81272c38c713c9100c23a1adb0fcc31d081d/VERIFY.md).
 
 These signatures identify the GitHub workflow that signed the files. The EXE lacks a Windows Authenticode publisher signature, so Windows can display an unknown-publisher warning. No trust-store changes or administrator privileges are required by the mod.
 
@@ -13,11 +13,11 @@ Download the Windows ZIP and both matching `.sigstore.json` files into the same 
 ```powershell
 $identity = 'https://github.com/KaustubhLall/Quiver/.github/workflows/sign.yml@refs/heads/main'
 $issuer = 'https://token.actions.githubusercontent.com'
-$zip = 'Quiver-v0.1.1-win-x86.zip'
+$zip = 'Quiver-v1.0.0-win-x86.zip'
 cosign verify-blob --bundle "$zip.sigstore.json" --certificate-identity $identity --certificate-oidc-issuer $issuer $zip
 if ($LASTEXITCODE) { throw 'ZIP verification failed' }
-Expand-Archive -LiteralPath $zip -DestinationPath .\Quiver-preview
-cosign verify-blob --bundle .\Quiver.exe.sigstore.json --certificate-identity $identity --certificate-oidc-issuer $issuer .\Quiver-preview\Quiver.exe
+Expand-Archive -LiteralPath $zip -DestinationPath .\Quiver-v1-check
+cosign verify-blob --bundle .\Quiver.exe.sigstore.json --certificate-identity $identity --certificate-oidc-issuer $issuer .\Quiver-v1-check\Quiver.exe
 if ($LASTEXITCODE) { throw 'Launcher verification failed' }
 ```
 
@@ -27,11 +27,11 @@ Both commands should report **Verified OK**. If a check fails, stop and investig
 
 | File | SHA-256 |
 | --- | --- |
-| Quiver-v0.1.1-win-x86.zip | `d0533bd2b2c71f1b9a977489caef4de957d0e443da270088ef17bda8c2b30532` |
-| Quiver.exe | `0a820f7a9e6efbc72940c9e7d862765334541550cdd9163b62e4bb6fd58d8598` |
+| Quiver-v1.0.0-win-x86.zip | `b513cfda1e574fca8b52dc21180c3938944b8b7117bc4ca7b0cbfb7b0f28dede` |
+| Quiver.exe | `2ab912d55e0645907ce8c338cceae795905e99ccadafbc12fe3ece5af23a9c00` |
 | Mono.Cecil.dll | `c41bdb9ffd3c5f6e17d2382c1012d73703e035e3f1100245fdd4e08c8dc6eb5b` |
 
-Use `Get-FileHash -Algorithm SHA256 .\Quiver-v0.1.1-win-x86.zip` to check the download for accidental changes.
+Use `Get-FileHash -Algorithm SHA256 .\Quiver-v1.0.0-win-x86.zip` to check the download for accidental changes.
 
 ## Security checks on December 29, 2026
 
