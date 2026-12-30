@@ -41,3 +41,14 @@ Use `Get-FileHash -Algorithm SHA256 .\Quiver-v1.0.0-win-x86.zip` to check the do
 - The [repeatable advisory check](tests/check-advisories.ps1) sends only package names and versions. It does not upload game or mod files. The two advisory sources can overlap.
 
 These checks have limited scope. They cannot rule out new vulnerabilities, defects in Quiver, or issues in the operating system, XNA, Steam, native DLLs or the installed game. Only connect to a trusted friend.
+
+## GitHub inventory verification
+
+Download [v1.0.0.cdx.json](https://github.com/KaustubhLall/Quiver/releases/download/v1.0.0/v1.0.0.cdx.json) alongside the ZIP. With GitHub CLI installed, run these commands from the download folder.
+
+```powershell
+gh attestation verify Quiver-v1.0.0-win-x86.zip -R KaustubhLall/Quiver --signer-workflow KaustubhLall/Quiver/.github/workflows/release-audit.yml --predicate-type https://cyclonedx.org/bom
+gh attestation verify v1.0.0.cdx.json -R KaustubhLall/Quiver --signer-workflow KaustubhLall/Quiver/.github/workflows/release-audit.yml
+```
+
+The first command verifies the inventory associated with the signed release. The second verifies how GitHub Actions generated the inventory file. The Quiver binaries were compiled locally using the installed game libraries. For the ZIP and executable code, use the separate Cosign checks above. The [security policy](SECURITY.md) explains the coverage limits.

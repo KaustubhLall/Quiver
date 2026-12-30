@@ -1,5 +1,7 @@
 # Quiver · TowerFall online for two
 
+[![CodeQL](https://github.com/KaustubhLall/Quiver/actions/workflows/codeql.yml/badge.svg?branch=main&event=push)](https://github.com/KaustubhLall/Quiver/actions/workflows/codeql.yml?query=branch%3Amain+event%3Apush) [![Dependency audit](https://github.com/KaustubhLall/Quiver/actions/workflows/dependencies.yml/badge.svg?branch=main&event=push)](https://github.com/KaustubhLall/Quiver/actions/workflows/dependencies.yml?query=branch%3Amain+event%3Apush) [![Regression and scripts](https://github.com/KaustubhLall/Quiver/actions/workflows/quality.yml/badge.svg?branch=main&event=push)](https://github.com/KaustubhLall/Quiver/actions/workflows/quality.yml?query=branch%3Amain+event%3Apush) [![Malware and signatures](https://github.com/KaustubhLall/Quiver/actions/workflows/release-audit.yml/badge.svg?branch=main&event=push)](https://github.com/KaustubhLall/Quiver/actions/workflows/release-audit.yml?query=branch%3Amain+event%3Apush) [![Repository OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/KaustubhLall/Quiver/badge)](https://scorecard.dev/viewer/?uri=github.com/KaustubhLall/Quiver)
+
 Play **Quest, Dark World or Versus** with a Steam friend on separate Windows PCs. Each PC runs its own copy of TowerFall Ascension. Quiver uses a private Steam lobby and sends controller inputs between the games. No video streaming, extra account or dedicated server is required.
 
 **[Download Quiver v1.0.0 for Windows](https://github.com/KaustubhLall/Quiver/releases/tag/v1.0.0)** · [Verify your download](https://github.com/KaustubhLall/Quiver/blob/v1.0.0/VERIFY.md) · [Known issues and fixes](https://github.com/KaustubhLall/Quiver/blob/v1.0.0/KNOWN_ISSUES.md) · [Interactive walkthrough](https://kaustubh-lall.dev/projects/quiver/)
@@ -57,6 +59,14 @@ Finish the stage and let the results appear before quitting. An unfinished round
 - Use this with a trusted Steam friend. The game ships the legacy [Steam P2P API](https://partner.steamgames.com/doc/api/isteamnetworking), which can establish a direct connection or use a relay. Never post private lobby IDs. Quiver has no telemetry service. Review the local Quiver.log for troubleshooting. Copy it before restarting, then remove personal paths and identifiers before sharing excerpts.
 
 See [Known issues and fixes](https://github.com/KaustubhLall/Quiver/blob/v1.0.0/KNOWN_ISSUES.md) for invite timeouts, lost input, profile recovery and controller setup. [Report a bug](https://github.com/KaustubhLall/Quiver/issues/new/choose) with the steps and version.
+
+## Download checks
+
+[Signature instructions](VERIFY.md) · [CycloneDX inventory](https://github.com/KaustubhLall/Quiver/releases/download/v1.0.0/v1.0.0.cdx.json) · [Security policy](SECURITY.md) · [Report a vulnerability](https://github.com/KaustubhLall/Quiver/security/advisories/new)
+
+The first four badges show the latest push checks on `main`. OpenSSF Scorecard covers the whole repository. The release check downloads `Quiver-v1.0.0-win-x86.zip`, verifies its Sigstore signature and the signature of the launcher, checks its contents, and runs ClamAV on the release and pinned downloads. [Weekly checks](https://github.com/KaustubhLall/Quiver/actions/workflows/weekly.yml) cover both editions. Tests simulate inputs and network conditions. They do not establish that a live game will stay in sync.
+
+[ClamAV standalone scan](https://github.com/KaustubhLall/Quiver/actions/runs/52836308351) and Microsoft Defender (definitions 1.469.44.0) reported no threats in the release and pinned downloads on December 30, 2026. [Look up this ZIP by SHA-256 on VirusTotal](https://www.virustotal.com/gui/file/b513cfda1e574fca8b52dc21180c3938944b8b7117bc4ca7b0cbfb7b0f28dede). A report may be unavailable. This link does not submit the file.
 
 ## Build and verify
 
