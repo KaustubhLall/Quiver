@@ -1,4 +1,4 @@
-name: Sign reviewed Quiver release
+name: Sign Quiver Quest beta for TF.EX
 on:
   workflow_dispatch:
 
@@ -8,22 +8,23 @@ permissions:
 
 jobs:
   sign:
-    if: github.repository == 'KaustubhLall/Quiver' && github.ref == 'refs/heads/main'
+    if: github.repository == 'KaustubhLall/Quiver' && github.ref == 'refs/heads/quest-beta'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Fetch the reviewed ZIP from the v1.0.0 draft
+      - name: Fetch the reviewed ZIP from the quest-v0.1.0-beta.1 draft
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v1.0.0" and .draft == true) | .id')
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/quest-v0.1.0-beta.1" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "quest-v0.1.0-beta.1" and .draft == true and .prerelease == true) | .id')
           [[ "$draft" =~ ^[0-9]+$ ]]
           echo "DRAFT_ID=$draft" >> "$GITHUB_ENV"
-          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$draft/assets" --jq '.[] | select(.name == "Quiver-v1.0.0-win-x86.zip") | .id')
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$draft/assets" --jq '.[] | select(.name == "Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip") | .id')
           [[ "$asset" =~ ^[0-9]+$ ]]
-          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > Quiver-v1.0.0-win-x86.zip
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip
       - name: Verify the release files and the pinned Sigstore CLI
         shell: bash
         run: |
@@ -31,19 +32,19 @@ jobs:
           curl --fail --location --retry 3 -o cosign https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64
           echo '51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe  cosign' | sha256sum --check
           chmod 755 cosign
-          echo 'b513cfda1e574fca8b52dc21180c3938944b8b7117bc4ca7b0cbfb7b0f28dede  Quiver-v1.0.0-win-x86.zip' > SHA256SUMS.txt
-          echo '2ab912d55e0645907ce8c338cceae795905e99ccadafbc12fe3ece5af23a9c00  Quiver.exe' >> SHA256SUMS.txt
+          echo '32e3b8fc43ef090708df13ba4d907b38e798d6036c0d385d9295868fd52f920a  Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip' > SHA256SUMS.txt
+          echo '0d6daaac3135cbb0dd0b7715424f1138a16a9b7304e00ec002385b779083fbc3  QuiverCoop.dll' >> SHA256SUMS.txt
           head -n 1 SHA256SUMS.txt | sha256sum --check
-          unzip -p Quiver-v1.0.0-win-x86.zip Quiver.exe > Quiver.exe
+          unzip -p Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip QuiverCoop/QuiverCoop.dll > QuiverCoop.dll
           sha256sum --check SHA256SUMS.txt
-      - name: Sign and verify the ZIP and EXE with this workflow identity
+      - name: Sign and verify the ZIP and mod DLL with this workflow identity
         shell: bash
         run: |
           set -euo pipefail
-          for file in Quiver-v1.0.0-win-x86.zip Quiver.exe; do
+          for file in Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip QuiverCoop.dll; do
             ./cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
             ./cosign verify-blob --bundle "$file.sigstore.json" \
-              --certificate-identity "https://github.com/KaustubhLall/Quiver/.github/workflows/sign.yml@refs/heads/main" \
+              --certificate-identity "https://github.com/KaustubhLall/Quiver/.github/workflows/sign.yml@refs/heads/quest-beta" \
               --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$file"
           done
       - name: Attach verified bundles and hashes to this release only
@@ -52,7 +53,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in SHA256SUMS.txt Quiver-v1.0.0-win-x86.zip.sigstore.json Quiver.exe.sigstore.json; do
+          for file in SHA256SUMS.txt Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip.sigstore.json QuiverCoop.dll.sigstore.json; do
             gh api -X POST -H 'Content-Type: application/octet-stream' --input "$file" \
               "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID/assets?name=$file" --jq .name
           done

@@ -1,0 +1,7 @@
+bin/
+obj/
+playtest/QuiverCoop/
+playtest/Playtest/
+playtest/Downloads/
+tests/bin/
+tests/obj/

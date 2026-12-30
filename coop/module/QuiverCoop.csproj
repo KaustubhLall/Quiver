@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Fort>$(MSBuildProjectDirectory)/../../local/coop-host/FortRise</Fort>
+    <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../bin/Release/net10.0/QuiverCoop.Integration.dll" LogicalName="QuiverCoop.Integration.dll" />
+    <Reference Include="$(Fort)/TowerFall.Patch.dll;$(Fort)/0Harmony.dll;$(Fort)/Microsoft.Extensions.Logging.Abstractions.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

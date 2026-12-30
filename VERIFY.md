@@ -1,43 +1,43 @@
-# Verify Quiver v1.0.0
+# Verify Quiver Quest for TF.EX 0.1.0-beta.1
 
-[Download the release](https://github.com/KaustubhLall/Quiver/releases/tag/v1.0.0) from this repository. Verify the **ZIP** and the **Quiver.exe inside it** with their detached [Sigstore signatures](https://github.com/sigstore/cosign#identity-based-blob-signing-and-verification). The [signing workflow](https://github.com/KaustubhLall/Quiver/actions/workflows/sign.yml) checks the reviewed hashes, signs those bytes, then verifies both bundles. This process signs a locally built release. It does not independently reproduce the build. Only run the download after both bundles verify.
+[Release assets](https://github.com/KaustubhLall/Quiver/releases/tag/quest-v0.1.0-beta.1) · [Signing workflow](.github/workflows/sign.yml) · [First-run setup](coop/playtest/Setup.ps1)
 
-For earlier previews, see the [0.1.1 verification guide](https://github.com/KaustubhLall/Quiver/blob/v0.1.1/VERIFY.md) or [0.1.0 verification guide](https://github.com/KaustubhLall/Quiver/blob/614c81272c38c713c9100c23a1adb0fcc31d081d/VERIFY.md).
+## Check the download
 
-These signatures identify the GitHub workflow that signed the files. The EXE lacks a Windows Authenticode publisher signature, so Windows can display an unknown-publisher warning. No trust-store changes or administrator privileges are required by the mod.
-
-## Verify before running
-
-Download the Windows ZIP and both matching `.sigstore.json` files into the same directory. Install [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) separately. Run the following in PowerShell from that directory. Use an empty destination for extraction.
+Download the named ZIP, both .sigstore.json bundles and SHA256SUMS.txt into a clean folder. Use the ZIP under Assets. GitHub's generated source archives do not include the compiled mod. Before opening the launcher, run these PowerShell commands in that folder with [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3.x available.
 
 ```powershell
-$identity = 'https://github.com/KaustubhLall/Quiver/.github/workflows/sign.yml@refs/heads/main'
+$ErrorActionPreference = 'Stop'
+$zip = 'Quiver-Quest-TFEX-v0.1.0-beta.1-win-x64.zip'
+$identity = 'https://github.com/KaustubhLall/Quiver/.github/workflows/sign.yml@refs/heads/quest-beta'
 $issuer = 'https://token.actions.githubusercontent.com'
-$zip = 'Quiver-v1.0.0-win-x86.zip'
+if ((Get-FileHash -LiteralPath $zip).Hash -ne '32e3b8fc43ef090708df13ba4d907b38e798d6036c0d385d9295868fd52f920a') { throw 'ZIP hash mismatch' }
 cosign verify-blob --bundle "$zip.sigstore.json" --certificate-identity $identity --certificate-oidc-issuer $issuer $zip
-if ($LASTEXITCODE) { throw 'ZIP verification failed' }
-Expand-Archive -LiteralPath $zip -DestinationPath .\Quiver-v1-check
-cosign verify-blob --bundle .\Quiver.exe.sigstore.json --certificate-identity $identity --certificate-oidc-issuer $issuer .\Quiver-v1-check\Quiver.exe
-if ($LASTEXITCODE) { throw 'Launcher verification failed' }
+if ($LASTEXITCODE) { throw 'ZIP signature failed' }
+if (Test-Path .\QuestBeta) { throw 'Use an empty folder' }
+Expand-Archive -LiteralPath $zip -DestinationPath .\QuestBeta
+$dll = '.\QuestBeta\QuiverCoop\QuiverCoop.dll'
+if ((Get-FileHash -LiteralPath $dll).Hash -ne '0d6daaac3135cbb0dd0b7715424f1138a16a9b7304e00ec002385b779083fbc3') { throw 'Mod hash mismatch' }
+cosign verify-blob --bundle QuiverCoop.dll.sigstore.json --certificate-identity $identity --certificate-oidc-issuer $issuer $dll
+if ($LASTEXITCODE) { throw 'Mod signature failed' }
 ```
 
-Both commands should report **Verified OK**. If a check fails, stop and investigate. Do not run the file. The ZIP signature also covers the packaged dependency and documents.
+The detached signatures tie the ZIP and mod DLL to the repository's GitHub Actions workflow. The ZIP signature covers the launcher and setup script inside it. There is no Windows Authenticode certificate. A matching signature or clean scan cannot guarantee safety. Keep your security controls enabled. Stop if any check fails.
 
-## Published SHA-256 values
+## First-run downloads
 
-| File | SHA-256 |
+Setup checks SHA-256 before extracting each archive. It checks the original library hashes before updating all three copies under TF.EX, TF.Replay and TF.State in the new installation. It does not replace libraries in a pre-existing installation.
+
+| Source | Expected SHA-256 |
 | --- | --- |
-| Quiver-v1.0.0-win-x86.zip | `b513cfda1e574fca8b52dc21180c3938944b8b7117bc4ca7b0cbfb7b0f28dede` |
-| Quiver.exe | `2ab912d55e0645907ce8c338cceae795905e99ccadafbc12fe3ece5af23a9c00` |
-| Mono.Cecil.dll | `c41bdb9ffd3c5f6e17d2382c1012d73703e035e3f1100245fdd4e08c8dc6eb5b` |
+| [FortRise 5.5.2](https://github.com/FortRise/FortRise/releases/tag/5.5.2) | `ac6cb3f8be17bbcbb5cbbc171f6444727e9b57a8ed95e163b888d1040a63a5a7` |
+| [TF.EX 0.38.0](https://github.com/Fcornaire/TF.EX/releases/tag/v0.38.0) | `27e680de42bfa5b9cb944e692e65e924acba57389bd7db5063b2dd6f279244dd` |
+| [MessagePack 2.5.303](https://www.nuget.org/packages/MessagePack/2.5.303) | `19aca311c55a6a2a41f5a14ec7e1834fd207ba2d1b22cf7f7611d386453e09cd` |
+| [MessagePack.Annotations 2.5.303](https://www.nuget.org/packages/MessagePack.Annotations/2.5.303) | `ca376151a17a467fc38c5002757b794b12eb9942a750ae0372750d64b42a621d` |
 
-Use `Get-FileHash -Algorithm SHA256 .\Quiver-v1.0.0-win-x86.zip` to check the download for accidental changes.
+## Checks on December 30, 2026
 
-## Security checks on December 29, 2026
-
-- Microsoft Defender with security intelligence version 1.469.20.0 scanned the release ZIP and the extracted folder and reported no threats.
-- The bundled third-party library is [Mono.Cecil 0.11.6](https://www.nuget.org/packages/Mono.Cecil/0.11.6). Its NuGet repository signature verified. The Windows build uses the net40 DLL from the pinned package.
-- [OSV](https://docs.osv.dev/post-v1-query/) and [GitHub Global Security Advisories](https://docs.github.com/en/rest/security-advisories/global-advisories) returned zero matching NuGet advisories for Mono.Cecil 0.11.6. The same name/version queries for the game-provided Steamworks.NET 7.0.0, SharpDX 2.6.0 and SharpDX.DirectInput 2.6.0 returned zero matches. Those assembly names and versions are hints only. They do not prove the identity or safety of the installed game libraries.
-- The [repeatable advisory check](tests/check-advisories.ps1) sends only package names and versions. It does not upload game or mod files. The two advisory sources can overlap.
-
-These checks have limited scope. They cannot rule out new vulnerabilities, defects in Quiver, or issues in the operating system, XNA, Steam, native DLLs or the installed game. Only connect to a trusted friend.
+- Microsoft Defender with security intelligence 1.469.44.0 reported no threats for the release ZIP, its extracted contents and the four download archives. The scan ran locally with remediation disabled.
+- The original TF.EX archive includes MessagePack 2.5.302, which matches [CVE-2026-92707](https://github.com/advisories/GHSA-qhrr-8q5h-9q3h). The advisory concerns denial of service during certain deserialization operations. No claim is made about exposure in TF.EX. The beta setup uses 2.5.303 before first launch. Both NuGet package signatures verified with the .NET SDK. Do not copy the mod into a stock 0.38.0 installation.
+- The [advisory check](coop/check-advisories.ps1) returned zero matches from OSV and GitHub Advisory Database for the nine package name/version pairs checked after that change. These queries send version labels only. The installed game's assembly names and versions are hints. This check does not identify every dependency or cover the complete native stack.
+- No independent security audit or public multiplayer testing has taken place. Use a trusted private room. Remove account details and room codes from logs before sharing.

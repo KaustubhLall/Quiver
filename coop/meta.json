@@ -1,0 +1,14 @@
+{
+  "name":"QuiverCoop",
+  "version":"0.1.0",
+  "author":"Kaustubh Lall",
+  "description":"Two-player Sacred Ground Quest for private TF.EX lobbies. Experimental.",
+  "dll":"QuiverCoop.dll",
+  "priority":"Low",
+  "dependencies":[
+    {"name":"FortRise","version":"5.5.2"},
+    {"name":"TF.State","version":"0.38.0"},
+    {"name":"TF.Replay","version":"0.38.0"},
+    {"name":"TF.EX","version":"0.38.0"}
+  ]
+}

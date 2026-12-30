@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>QuiverCoop.Integration</AssemblyName>
+    <Version>0.1.0</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Fort>$(MSBuildProjectDirectory)/../local/coop-host/FortRise</Fort>
+    <EX>$(Fort)/Mods/DShad.TF.EX</EX>
+    <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
+    <NuGetAudit>false</NuGetAudit>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Reference Include="$(Fort)/TowerFall.Patch.dll;$(Fort)/0Harmony.dll;$(Fort)/Microsoft.Extensions.Logging.Abstractions.dll;$(Fort)/FNA.dll;$(Fort)/MonoMod.Utils.dll;$(Fort)/Steamworks.NET.dll;$(EX)/TF.EX.Domain.dll;$(EX)/TF.EX.Common.dll;$(EX)/TF.EX.API.dll;$(EX)/TF.EX.Core.dll;$(EX)/TF.EX.Patchs.dll;$(EX)/MessagePack.dll;$(EX)/MessagePack.Annotations.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
