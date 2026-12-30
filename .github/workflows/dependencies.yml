@@ -20,6 +20,8 @@ jobs:
           persist-credentials: false
       - name: Check the version list for this branch
         shell: pwsh
+        env:
+          QUIVER_ADVISORY_TOKEN: ${{ github.token }}
         run: |
           $expected = (Get-Content security/dependencies.json -Raw | ConvertFrom-Json -AsHashtable).nuget
           $file = if (Test-Path 'coop/check-advisories.ps1') { './coop/check-advisories.ps1' } else { './tests/check-advisories.ps1' }

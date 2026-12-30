@@ -5,14 +5,17 @@ on:
   pull_request:
     branches: [main, quest-beta]
   workflow_dispatch:
+  schedule:
+    - cron: '51 11 * * 2'
 
-permissions:
-  contents: read
-  security-events: write
-  actions: read
+permissions: {}
 
 jobs:
   analyze:
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25

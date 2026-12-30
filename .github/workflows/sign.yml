@@ -2,15 +2,16 @@ name: Sign reviewed Quiver release
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-  id-token: write
+permissions: {}
 
 jobs:
   sign:
+    permissions:
+      contents: write
+      id-token: write
     if: github.repository == 'KaustubhLall/Quiver' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +38,7 @@ jobs:
           echo 'b513cfda1e574fca8b52dc21180c3938944b8b7117bc4ca7b0cbfb7b0f28dede  Quiver-v1.0.0-win-x86.zip' > SHA256SUMS.txt
           echo '2ab912d55e0645907ce8c338cceae795905e99ccadafbc12fe3ece5af23a9c00  Quiver.exe' >> SHA256SUMS.txt
           head -n 1 SHA256SUMS.txt | sha256sum --check
-          unzip -p Quiver-v1.0.0-win-x86.zip Quiver.exe > Quiver.exe
+          unzip -p Quiver-v1.0.0-win-x86.zip Quiver.exe > ./Quiver.exe
           sha256sum --check SHA256SUMS.txt
       - name: Scan the reviewed draft and verify dependency pins before signing
         shell: bash
